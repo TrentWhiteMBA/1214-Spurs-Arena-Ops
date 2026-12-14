@@ -1,0 +1,786 @@
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  Calendar as CalendarIcon, CheckCircle2, AlertOctagon, Users, X,
+  UploadCloud, Sparkles, ArrowRight, RotateCcw, Home, Phone,
+  LogOut, Radio, Headphones, UserCheck, ExternalLink, Disc,
+  Send, Plus, ShieldCheck
+} from 'lucide-react';
+
+type LevelTab = 'EVENT LEVEL' | 'CHARTER' | 'PLAZA' | 'TERRACE' | 'BALCONY' | 'HOT SHEET';
+type ShiftCode = 'AM' | 'MID' | 'EVENT' | 'OFF' | 'CALL-IN';
+type WeekMode = 'WEEK 1: FINAL' | 'WEEK 2: DRAFT';
+
+interface TrackItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  badge: string;
+  url: string;
+  notes: number[];
+  tempo: number;
+}
+
+interface ChannelItem {
+  id: string;
+  name: string;
+  kind: 'PODCAST' | 'RADIO';
+  info: string;
+}
+
+interface OpsTask {
+  id: string;
+  level: LevelTab;
+  title: string;
+  zone: string;
+  shift: 'AM' | 'MID' | 'EVENT';
+  assignedTo: string | null;
+  status: 'open' | 'claimed' | 'done' | 'blocked';
+}
+
+interface CrewProfile {
+  id: string;
+  name: string;
+  role: 'LEAD' | 'CREW' | 'MANAGEMENT';
+  shift: ShiftCode;
+  callTime: string;
+  phone: string;
+  onFloor: boolean;
+  checkedOutAt?: string;
+}
+
+interface SeasonGame {
+  key: string;
+  dateLabel: string;
+  monthLabel: string;
+  matchup: string;
+  time: string;
+  venue: string;
+  isHome: boolean;
+  status: 'FINAL' | 'UPCOMING';
+  result?: string;
+  weekMode: WeekMode;
+}
+
+const TRACKS: TrackItem[] = [
+  { id: 'space-jam', title: 'Space Jam Theme Song', subtitle: "Quad City DJ's", badge: 'WELCOME', url: 'https://youtu.be/J9FImc2LOr8?is=VdSCZorWnjv6qCAf', notes: [130.81, 155.56, 174.61, 196.0, 233.08, 196.0], tempo: 240 },
+  { id: 'fly', title: 'I Believe I Can Fly', subtitle: 'R. Kelly', badge: 'ANTHEM', url: 'https://youtu.be/kFN3l2NuoE0?is=fZqB2i3GZudKrYon', notes: [146.83, 185.0, 220.0, 293.66, 246.94, 220.0], tempo: 310 },
+  { id: 'mix-clean', title: 'Basketball Pregame Warm up Mix (Clean)', subtitle: 'Coach Burger Direct', badge: 'WARMUP', url: 'https://youtu.be/3m48Hm_cCoQ?is=rtBwUky52x92iepD', notes: [110, 130.81, 146.83, 164.81, 146.83, 130.81], tempo: 250 },
+  { id: 'mix-2026', title: 'BASKETBALL PREGAME MIX 2026 | Ultimate Hype Warm Up Mix', subtitle: 'DJ Swiff', badge: 'HYPE', url: 'https://youtu.be/r4lBzuqA6vM?is=IBRUU34oCzCWpqku', notes: [146.83, 174.61, 196.0, 220.0, 261.63, 220.0], tempo: 220 },
+  { id: 'playlist', title: 'Arena Hoops Playlist', subtitle: 'PL381A133A81E98884', badge: 'PLAYLIST', url: 'https://youtube.com/playlist?list=PL381A133A81E98884&si=UhnOLwArhRVVYvOh', notes: [123.47, 146.83, 164.81, 196.0, 220.0, 164.81], tempo: 245 }
+];
+
+const CHANNELS: ChannelItem[] = [
+  { id: 'c1', name: "GIL'S ARENA", kind: 'PODCAST', info: 'NBA Locker Room Show' },
+  { id: 'c2', name: 'THE BAJA', kind: 'PODCAST', info: 'Sports & Culture' },
+  { id: 'c3', name: 'ESPN', kind: 'RADIO', info: 'Live Sports Wire' },
+  { id: 'c4', name: 'STEPHEN A. SMITH', kind: 'PODCAST', info: 'Sports Debate' },
+  { id: 'c5', name: '520 PODCAST', kind: 'PODCAST', info: 'Hoops & Crew Talk' },
+  { id: 'c6', name: 'THE TRUTH HURTS', kind: 'PODCAST', info: 'Candid Breakdowns' },
+  { id: 'c7', name: "RICHARD JEFFERSON'S PODCAST", kind: 'PODCAST', info: 'Championship View' },
+  { id: 'c8', name: 'SAN ANTONIO SPORTS RADIO', kind: 'RADIO', info: 'Spurs & SA Talk' }
+];
+
+const INITIAL_CREW: CrewProfile[] = [
+  { id: 'u1', name: 'AARON REFF', role: 'CREW', shift: 'MID', callTime: '11:00 AM - 7:00 PM', phone: '', onFloor: false },
+  { id: 'u2', name: 'BRYAN BRUNNER', role: 'CREW', shift: 'MID', callTime: '11:00 AM - 7:00 PM', phone: '', onFloor: true },
+  { id: 'u3', name: 'CADEN CARTER', role: 'CREW', shift: 'CALL-IN', callTime: 'CALL-IN OUT TODAY', phone: '', onFloor: false },
+  { id: 'u4', name: 'CINDY CASTANEDA', role: 'LEAD', shift: 'MID', callTime: '11:00 AM - 7:00 PM', phone: '210-555-0145', onFloor: false },
+  { id: 'u5', name: 'COLIN SERKOWSKI (CS)', role: 'MANAGEMENT', shift: 'MID', callTime: '4:00 AM - 7:00 PM', phone: '210-555-0199', onFloor: true },
+  { id: 'u6', name: 'GREG (FURNITURE LEAD)', role: 'LEAD', shift: 'MID', callTime: '11:00 AM - 7:00 PM', phone: '210-555-0188', onFloor: true },
+  { id: 'u7', name: 'MARIA VARGAS', role: 'CREW', shift: 'MID', callTime: '11:00 AM - 7:00 PM', phone: '210-555-0112', onFloor: true },
+  { id: 'u8', name: 'MELVIN SAYLES', role: 'CREW', shift: 'AM', callTime: '3:30 AM - 12:00 PM', phone: '210-555-0111', onFloor: true },
+  { id: 'u9', name: 'MICHAEL VILLA', role: 'LEAD', shift: 'AM', callTime: '3:30 AM - 12:00 PM', phone: '210-555-0141', onFloor: true },
+  { id: 'u10', name: 'TRENT WHITE', role: 'CREW', shift: 'AM', callTime: '3:30 AM - 12:00 PM', phone: '210-555-0191', onFloor: true },
+  { id: 'u11', name: 'TRENTON SAEGER', role: 'LEAD', shift: 'MID', callTime: '11:00 AM - 7:00 PM', phone: '210-555-0142', onFloor: true },
+  { id: 'u12', name: 'WILL FRENCH', role: 'CREW', shift: 'AM', callTime: '3:30 AM - 12:00 PM', phone: '', onFloor: true }
+];
+
+const SEASON_GAMES: SeasonGame[] = [
+  { key: '2026-10-20', dateLabel: 'TUE, OCT 20', monthLabel: 'OCT 2026', matchup: 'SPURS VS. OKLAHOMA CITY THUNDER', time: '8:30 PM CT', venue: 'Frost Bank Center', isHome: true, status: 'FINAL', result: 'L 104–116', weekMode: 'WEEK 1: FINAL' },
+  { key: '2026-10-23', dateLabel: 'FRI, OCT 23', monthLabel: 'OCT 2026', matchup: 'SPURS VS. HOUSTON ROCKETS', time: '8:30 PM CT', venue: 'Moody Center (Austin)', isHome: true, status: 'FINAL', result: 'L 110–114', weekMode: 'WEEK 1: FINAL' },
+  { key: '2026-10-24', dateLabel: 'SAT, OCT 24', monthLabel: 'OCT 2026', matchup: 'SPURS @ DALLAS MAVERICKS', time: '7:00 PM CT', venue: 'American Airlines Center', isHome: false, status: 'FINAL', result: 'W 122–106', weekMode: 'WEEK 1: FINAL' },
+  { key: '2026-10-27', dateLabel: 'TUE, OCT 27', monthLabel: 'OCT 2026', matchup: 'SPURS VS. SACRAMENTO KINGS', time: '7:00 PM CT', venue: 'Frost Bank Center', isHome: true, status: 'FINAL', result: 'W 130–103', weekMode: 'WEEK 1: FINAL' },
+  { key: '2026-10-28', dateLabel: 'WED, OCT 28', monthLabel: 'OCT 2026', matchup: 'SPURS @ UTAH JAZZ', time: '8:00 PM CT', venue: 'Delta Center', isHome: false, status: 'FINAL', result: 'W 117–111 (OT)', weekMode: 'WEEK 1: FINAL' },
+  { key: '2026-10-31', dateLabel: 'SAT, OCT 31', monthLabel: 'OCT 2026', matchup: 'SPURS VS. MINNESOTA TIMBERWOLVES', time: '7:00 PM CT', venue: 'Frost Bank Center', isHome: true, status: 'FINAL', result: 'W 121–111', weekMode: 'WEEK 1: FINAL' },
+  { key: '2026-11-02', dateLabel: 'MON, NOV 2', monthLabel: 'NOV 2026', matchup: 'SPURS VS. UTAH JAZZ', time: '7:30 PM CT', venue: 'Frost Bank Center', isHome: true, status: 'FINAL', result: 'W 119–97', weekMode: 'WEEK 1: FINAL' },
+  { key: '2026-11-04', dateLabel: 'WED, NOV 4', monthLabel: 'NOV 2026', matchup: 'SPURS VS. DALLAS MAVERICKS', time: '8:30 PM CT', venue: 'Frost Bank Center', isHome: true, status: 'FINAL', result: 'W 112–111', weekMode: 'WEEK 1: FINAL' },
+  { key: '2026-11-06', dateLabel: 'FRI, NOV 6', monthLabel: 'NOV 2026', matchup: 'SPURS @ SACRAMENTO KINGS (NBA CUP)', time: '9:00 PM CT', venue: 'Golden 1 Center', isHome: false, status: 'FINAL', result: 'W 124–109', weekMode: 'WEEK 1: FINAL' },
+  { key: '2026-11-07', dateLabel: 'SAT, NOV 7', monthLabel: 'NOV 2026', matchup: 'SPURS @ PORTLAND TRAIL BLAZERS', time: '9:00 PM CT', venue: 'Moda Center', isHome: false, status: 'FINAL', result: 'W 125–103', weekMode: 'WEEK 1: FINAL' },
+  { key: '2026-11-09', dateLabel: 'MON, NOV 9', monthLabel: 'NOV 2026', matchup: 'SPURS @ PHOENIX SUNS', time: '8:00 PM CT', venue: 'Mortgage Matchup Center', isHome: false, status: 'FINAL', result: 'W 122–96', weekMode: 'WEEK 1: FINAL' },
+  { key: '2026-11-11', dateLabel: 'WED, NOV 11', monthLabel: 'NOV 2026', matchup: 'SPURS @ CHICAGO BULLS', time: '7:00 PM CT', venue: 'United Center', isHome: false, status: 'FINAL', result: 'W 124–119', weekMode: 'WEEK 1: FINAL' },
+  { key: '2026-11-13', dateLabel: 'FRI, NOV 13', monthLabel: 'NOV 2026', matchup: 'SPURS VS. GOLDEN STATE WARRIORS (NBA CUP)', time: '8:30 PM CT', venue: 'Frost Bank Center', isHome: true, status: 'FINAL', result: 'W 123–85', weekMode: 'WEEK 1: FINAL' },
+  { key: '2026-11-15', dateLabel: 'SUN, NOV 15', monthLabel: 'NOV 2026', matchup: 'SPURS @ UTAH JAZZ', time: '4:00 PM CT', venue: 'Delta Center', isHome: false, status: 'FINAL', result: 'W 110–102', weekMode: 'WEEK 1: FINAL' },
+  { key: '2026-11-17', dateLabel: 'TUE, NOV 17', monthLabel: 'NOV 2026', matchup: 'SPURS VS. DETROIT PISTONS', time: '7:00 PM CT', venue: 'Frost Bank Center', isHome: true, status: 'FINAL', result: 'L 93–105', weekMode: 'WEEK 1: FINAL' },
+  { key: '2026-11-19', dateLabel: 'THU, NOV 19', monthLabel: 'NOV 2026', matchup: 'SPURS VS. LA CLIPPERS', time: '7:00 PM CT', venue: 'Frost Bank Center', isHome: true, status: 'FINAL', result: 'W 124–112', weekMode: 'WEEK 1: FINAL' },
+  { key: '2026-11-21', dateLabel: 'SAT, NOV 21', monthLabel: 'NOV 2026', matchup: 'SPURS VS. NEW ORLEANS PELICANS', time: '7:00 PM CT', venue: 'Frost Bank Center', isHome: true, status: 'FINAL', result: 'W 114–91', weekMode: 'WEEK 1: FINAL' },
+  { key: '2026-11-23', dateLabel: 'MON, NOV 23', monthLabel: 'NOV 2026', matchup: 'SPURS @ SACRAMENTO KINGS', time: '9:00 PM CT', venue: 'Golden 1 Center', isHome: false, status: 'FINAL', result: 'W 123–107', weekMode: 'WEEK 1: FINAL' },
+  { key: '2026-11-25', dateLabel: 'WED, NOV 25', monthLabel: 'NOV 2026', matchup: 'SPURS @ PORTLAND TRAIL BLAZERS (NBA CUP)', time: '9:00 PM CT', venue: 'Moda Center', isHome: false, status: 'FINAL', result: 'L 111–116', weekMode: 'WEEK 1: FINAL' },
+  { key: '2026-11-27', dateLabel: 'FRI, NOV 27', monthLabel: 'NOV 2026', matchup: 'SPURS VS. LOS ANGELES LAKERS (NBA CUP)', time: '8:30 PM CT', venue: 'Frost Bank Center', isHome: true, status: 'FINAL', result: 'W 99–96', weekMode: 'WEEK 1: FINAL' },
+  { key: '2026-11-29', dateLabel: 'SUN, NOV 29', monthLabel: 'NOV 2026', matchup: 'SPURS VS. BOSTON CELTICS', time: '3:00 PM CT', venue: 'Frost Bank Center', isHome: true, status: 'FINAL', result: 'W 126–105', weekMode: 'WEEK 1: FINAL' },
+  { key: '2026-11-30', dateLabel: 'MON, NOV 30', monthLabel: 'NOV 2026', matchup: 'SPURS @ MILWAUKEE BUCKS', time: '7:00 PM CT', venue: 'Fiserv Forum', isHome: false, status: 'FINAL', result: 'L 125–132', weekMode: 'WEEK 1: FINAL' },
+  { key: '2026-12-02', dateLabel: 'WED, DEC 2', monthLabel: 'DEC 2026', matchup: 'SPURS VS. TORONTO RAPTORS', time: '7:00 PM CT', venue: 'Frost Bank Center', isHome: true, status: 'FINAL', result: 'W 120–109', weekMode: 'WEEK 1: FINAL' },
+  { key: '2026-12-04', dateLabel: 'FRI, DEC 4', monthLabel: 'DEC 2026', matchup: 'SPURS @ DALLAS MAVERICKS (NBA CUP QF)', time: '8:30 PM CT', venue: 'American Airlines Center', isHome: false, status: 'FINAL', result: 'W 129–122', weekMode: 'WEEK 1: FINAL' },
+  { key: '2026-12-08', dateLabel: 'TUE, DEC 8', monthLabel: 'DEC 2026', matchup: 'SPURS @ MEMPHIS GRIZZLIES (NBA CUP SF)', time: '8:30 PM CT', venue: 'FedExForum', isHome: false, status: 'FINAL', result: 'W 109–91', weekMode: 'WEEK 1: FINAL' },
+  { key: '2026-12-11', dateLabel: 'FRI, DEC 11', monthLabel: 'DEC 2026', matchup: 'SPURS VS. BOSTON CELTICS (NBA CUP FINAL)', time: '7:00 PM CT', venue: 'Hinkle Fieldhouse', isHome: false, status: 'FINAL', result: 'L 84–94', weekMode: 'WEEK 1: FINAL' },
+  { key: '2026-12-13', dateLabel: 'SUN, DEC 13', monthLabel: 'DEC 2026', matchup: 'SPURS VS. LA CLIPPERS', time: '6:00 PM CT', venue: 'Frost Bank Center', isHome: true, status: 'UPCOMING', weekMode: 'WEEK 1: FINAL' },
+  { key: '2026-12-15', dateLabel: 'TUE, DEC 15', monthLabel: 'DEC 2026', matchup: 'SPURS @ CLEVELAND CAVALIERS', time: '7:00 PM CT', venue: 'Rocket Arena', isHome: false, status: 'UPCOMING', weekMode: 'WEEK 1: FINAL' },
+  { key: '2026-12-16', dateLabel: 'WED, DEC 16', monthLabel: 'DEC 2026', matchup: 'SPURS @ TORONTO RAPTORS', time: '6:30 PM CT', venue: 'Scotiabank Arena', isHome: false, status: 'UPCOMING', weekMode: 'WEEK 1: FINAL' },
+  { key: '2026-12-18', dateLabel: 'FRI, DEC 18', monthLabel: 'DEC 2026', matchup: 'SPURS VS. CHICAGO BULLS', time: '7:00 PM CT', venue: 'Frost Bank Center', isHome: true, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2026-12-20', dateLabel: 'SUN, DEC 20', monthLabel: 'DEC 2026', matchup: 'SPURS @ NEW ORLEANS PELICANS', time: '6:00 PM CT', venue: 'Smoothie King Center', isHome: false, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2026-12-21', dateLabel: 'MON, DEC 21', monthLabel: 'DEC 2026', matchup: 'SPURS VS. MILWAUKEE BUCKS', time: '7:00 PM CT', venue: 'Frost Bank Center', isHome: true, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2026-12-23', dateLabel: 'WED, DEC 23', monthLabel: 'DEC 2026', matchup: 'SPURS @ BROOKLYN NETS', time: '6:30 PM CT', venue: 'Barclays Center', isHome: false, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2026-12-25', dateLabel: 'FRI, DEC 25', monthLabel: 'DEC 2026', matchup: 'SPURS @ NEW YORK KNICKS', time: '11:00 AM CT', venue: 'Madison Square Garden', isHome: false, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2026-12-27', dateLabel: 'SUN, DEC 27', monthLabel: 'DEC 2026', matchup: 'SPURS VS. ATLANTA HAWKS', time: '6:00 PM CT', venue: 'Frost Bank Center', isHome: true, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2026-12-29', dateLabel: 'TUE, DEC 29', monthLabel: 'DEC 2026', matchup: 'SPURS @ MEMPHIS GRIZZLIES', time: '7:00 PM CT', venue: 'FedExForum', isHome: false, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2026-12-31', dateLabel: 'THU, DEC 31', monthLabel: 'DEC 2026', matchup: 'SPURS @ CHARLOTTE HORNETS', time: '12:00 PM CT', venue: 'Spectrum Center', isHome: false, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2027-01-01', dateLabel: 'FRI, JAN 1', monthLabel: 'JAN 2027', matchup: 'SPURS @ WASHINGTON WIZARDS', time: '4:00 PM CT', venue: 'Capital One Arena', isHome: false, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2027-01-03', dateLabel: 'SUN, JAN 3', monthLabel: 'JAN 2027', matchup: 'SPURS @ MINNESOTA TIMBERWOLVES', time: '6:00 PM CT', venue: 'Target Center', isHome: false, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2027-01-06', dateLabel: 'WED, JAN 6', monthLabel: 'JAN 2027', matchup: 'SPURS VS. INDIANA PACERS', time: '7:00 PM CT', venue: 'Frost Bank Center', isHome: true, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2027-01-08', dateLabel: 'FRI, JAN 8', monthLabel: 'JAN 2027', matchup: 'SPURS VS. MEMPHIS GRIZZLIES', time: '7:00 PM CT', venue: 'Frost Bank Center', isHome: true, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2027-01-10', dateLabel: 'SUN, JAN 10', monthLabel: 'JAN 2027', matchup: 'SPURS @ ATLANTA HAWKS', time: '2:00 PM CT', venue: 'State Farm Arena', isHome: false, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2027-01-14', dateLabel: 'THU, JAN 14', monthLabel: 'JAN 2027', matchup: 'SPURS VS. NEW ORLEANS PELICANS (PARIS)', time: '1:00 PM CT', venue: 'Accor Arena (Paris)', isHome: true, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2027-01-17', dateLabel: 'SUN, JAN 17', monthLabel: 'JAN 2027', matchup: 'SPURS @ NEW ORLEANS PELICANS (MANCHESTER)', time: '9:30 AM CT', venue: 'Co-op Live (Manchester)', isHome: false, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2027-01-20', dateLabel: 'WED, JAN 20', monthLabel: 'JAN 2027', matchup: 'SPURS VS. MIAMI HEAT', time: '8:30 PM CT', venue: 'Frost Bank Center', isHome: true, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2027-01-22', dateLabel: 'FRI, JAN 22', monthLabel: 'JAN 2027', matchup: 'SPURS VS. MINNESOTA TIMBERWOLVES', time: '8:30 PM CT', venue: 'Frost Bank Center', isHome: true, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2027-01-24', dateLabel: 'SUN, JAN 24', monthLabel: 'JAN 2027', matchup: 'SPURS VS. PORTLAND TRAIL BLAZERS', time: '2:30 PM CT', venue: 'Frost Bank Center', isHome: true, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2027-01-26', dateLabel: 'TUE, JAN 26', monthLabel: 'JAN 2027', matchup: 'SPURS VS. HOUSTON ROCKETS', time: '7:00 PM CT', venue: 'Frost Bank Center', isHome: true, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2027-01-27', dateLabel: 'WED, JAN 27', monthLabel: 'JAN 2027', matchup: 'SPURS VS. CHARLOTTE HORNETS', time: '7:00 PM CT', venue: 'Frost Bank Center', isHome: true, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2027-01-30', dateLabel: 'SAT, JAN 30', monthLabel: 'JAN 2027', matchup: 'SPURS @ GOLDEN STATE WARRIORS', time: '4:30 PM CT', venue: 'Chase Center', isHome: false, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2027-02-01', dateLabel: 'MON, FEB 1', monthLabel: 'FEB 2027', matchup: 'SPURS @ GOLDEN STATE WARRIORS', time: '9:00 PM CT', venue: 'Chase Center', isHome: false, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2027-02-02', dateLabel: 'TUE, FEB 2', monthLabel: 'FEB 2027', matchup: 'SPURS @ LA CLIPPERS', time: '9:30 PM CT', venue: 'Intuit Dome', isHome: false, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2027-02-04', dateLabel: 'THU, FEB 4', monthLabel: 'FEB 2027', matchup: 'SPURS VS. ORLANDO MAGIC', time: '7:00 PM CT', venue: 'Frost Bank Center', isHome: true, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2027-02-06', dateLabel: 'SAT, FEB 6', monthLabel: 'FEB 2027', matchup: 'SPURS VS. LOS ANGELES LAKERS', time: '7:30 PM CT', venue: 'Frost Bank Center', isHome: true, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2027-02-13', dateLabel: 'SAT, FEB 13', monthLabel: 'FEB 2027', matchup: 'SPURS @ ORLANDO MAGIC', time: '6:00 PM CT', venue: 'Kia Center', isHome: false, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2027-02-15', dateLabel: 'MON, FEB 15', monthLabel: 'FEB 2027', matchup: 'SPURS @ MIAMI HEAT', time: '4:00 PM CT', venue: 'Kaseya Center', isHome: false, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2027-02-18', dateLabel: 'THU, FEB 18', monthLabel: 'FEB 2027', matchup: 'SPURS @ MINNESOTA TIMBERWOLVES', time: '6:30 PM CT', venue: 'Target Center', isHome: false, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2027-02-26', dateLabel: 'FRI, FEB 26', monthLabel: 'FEB 2027', matchup: 'SPURS VS. MEMPHIS GRIZZLIES', time: '7:00 PM CT', venue: 'Moody Center (Austin)', isHome: true, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2027-02-28', dateLabel: 'SUN, FEB 28', monthLabel: 'FEB 2027', matchup: 'SPURS VS. DENVER NUGGETS', time: '7:00 PM CT', venue: 'Moody Center (Austin)', isHome: true, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2027-03-03', dateLabel: 'WED, MAR 3', monthLabel: 'MAR 2027', matchup: 'SPURS @ DENVER NUGGETS', time: '9:00 PM CT', venue: 'Ball Arena', isHome: false, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2027-03-09', dateLabel: 'TUE, MAR 9', monthLabel: 'MAR 2027', matchup: 'SPURS VS. WASHINGTON WIZARDS', time: '7:00 PM CT', venue: 'Frost Bank Center', isHome: true, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2027-03-11', dateLabel: 'THU, MAR 11', monthLabel: 'MAR 2027', matchup: 'SPURS VS. PHILADELPHIA 76ERS', time: '6:30 PM CT', venue: 'Frost Bank Center', isHome: true, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2027-03-16', dateLabel: 'TUE, MAR 16', monthLabel: 'MAR 2027', matchup: 'SPURS @ HOUSTON ROCKETS', time: '7:30 PM CT', venue: 'Toyota Center', isHome: false, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2027-03-18', dateLabel: 'THU, MAR 18', monthLabel: 'MAR 2027', matchup: 'SPURS VS. BROOKLYN NETS', time: '7:00 PM CT', venue: 'Frost Bank Center', isHome: true, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2027-03-19', dateLabel: 'FRI, MAR 19', monthLabel: 'MAR 2027', matchup: 'SPURS VS. DALLAS MAVERICKS', time: '7:00 PM CT', venue: 'Frost Bank Center', isHome: true, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2027-03-21', dateLabel: 'SUN, MAR 21', monthLabel: 'MAR 2027', matchup: 'SPURS @ PHILADELPHIA 76ERS', time: '6:30 PM CT', venue: 'Wells Fargo Center', isHome: false, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2027-03-24', dateLabel: 'WED, MAR 24', monthLabel: 'MAR 2027', matchup: 'SPURS @ BOSTON CELTICS', time: '6:30 PM CT', venue: 'TD Garden', isHome: false, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2027-03-25', dateLabel: 'THU, MAR 25', monthLabel: 'MAR 2027', matchup: 'SPURS @ INDIANA PACERS', time: '6:00 PM CT', venue: 'Gainbridge Fieldhouse', isHome: false, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2027-03-27', dateLabel: 'SAT, MAR 27', monthLabel: 'MAR 2027', matchup: 'SPURS @ DETROIT PISTONS', time: '2:00 PM CT', venue: 'Little Caesars Arena', isHome: false, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2027-03-29', dateLabel: 'MON, MAR 29', monthLabel: 'MAR 2027', matchup: 'SPURS VS. PHOENIX SUNS', time: '8:30 PM CT', venue: 'Frost Bank Center', isHome: true, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2027-03-31', dateLabel: 'WED, MAR 31', monthLabel: 'MAR 2027', matchup: 'SPURS VS. PHOENIX SUNS', time: '7:00 PM CT', venue: 'Frost Bank Center', isHome: true, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2027-04-02', dateLabel: 'FRI, APR 2', monthLabel: 'APR 2027', matchup: 'SPURS @ LA CLIPPERS', time: '9:30 PM CT', venue: 'Intuit Dome', isHome: false, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2027-04-06', dateLabel: 'TUE, APR 6', monthLabel: 'APR 2027', matchup: 'SPURS VS. SACRAMENTO KINGS', time: '7:00 PM CT', venue: 'Frost Bank Center', isHome: true, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2027-04-07', dateLabel: 'WED, APR 7', monthLabel: 'APR 2027', matchup: 'SPURS VS. CLEVELAND CAVALIERS', time: '6:30 PM CT', venue: 'Frost Bank Center', isHome: true, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' },
+  { key: '2027-04-11', dateLabel: 'SUN, APR 11', monthLabel: 'APR 2027', matchup: 'SPURS VS. PORTLAND TRAIL BLAZERS', time: '7:30 PM CT', venue: 'Frost Bank Center', isHome: true, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' }
+];
+
+const INITIAL_TASKS: OpsTask[] = [
+  { id: 't1', level: 'EVENT LEVEL', title: 'SET P&D + (1) 6FT TABLE + LINEN + (2) FOLDING CHAIRS + POWER STRIP', zone: 'ROOM B44 (JANE)', shift: 'AM', assignedTo: 'TRENT WHITE', status: 'claimed' },
+  { id: 't2', level: 'EVENT LEVEL', title: 'STAGE LOVESEAT / LOUNGE CHAIR & VISITOR LOCKER ROOM FURNITURE', zone: 'STAR / LOCKERS', shift: 'MID', assignedTo: null, status: 'open' },
+  { id: 't3', level: 'CHARTER', title: 'VERIFY EAST/WEST ENTRANCE STANCHIONS & COURT SIGNAGE', zone: 'CHARTER CONCOURSE', shift: 'MID', assignedTo: null, status: 'open' },
+  { id: 't4', level: 'PLAZA', title: 'ADA SEATING LOCK & CHALK CHECK (SEC. 107, 122, 206 & 210)', zone: 'BOWL ADA', shift: 'EVENT', assignedTo: 'MARIA VARGAS', status: 'done' },
+  { id: 't5', level: 'BALCONY', title: 'PLACE (6) SILVER TABLES UNDER SEC. 220 TVS WITH RED STOOLS', zone: 'HEB FAN ZONE', shift: 'MID', assignedTo: null, status: 'open' },
+  { id: 't6', level: 'HOT SHEET', title: 'BASKETBALL OPS SCOUTING & ROTATION / PACE NOTES SYNC', zone: 'OPS DESK', shift: 'AM', assignedTo: null, status: 'open' }
+];
+
+function getShiftEndCountdown(shift: ShiftCode): string {
+  if (shift === 'OFF' || shift === 'CALL-IN') return 'OFF DUTY';
+  const now = new Date();
+  const target = new Date(now);
+  if (shift === 'AM') target.setHours(12, 0, 0, 0);
+  else if (shift === 'MID') target.setHours(19, 0, 0, 0);
+  else {
+    target.setHours(0, 30, 0, 0);
+    if (now.getHours() >= 12) target.setDate(target.getDate() + 1);
+  }
+  const diff = Math.max(0, Math.floor((target.getTime() - now.getTime()) / 1000));
+  const h = Math.floor(diff / 3600);
+  const m = Math.floor((diff % 3600) / 60);
+  const s = diff % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+export default function SpursOpsPulse() {
+  const [stage, setStage] = useState<'INVITE_WELCOME' | 'ROSTER_DECK' | 'MAIN_APP'>('INVITE_WELCOME');
+  const [hub, setHub] = useState<'HOME' | 'SCHEDULE' | 'TASKS' | 'ROSTER'>('TASKS');
+  const [fiestaTheme, setFiestaTheme] = useState<boolean>(false);
+
+  const [roster, setRoster] = useState<CrewProfile[]>(INITIAL_CREW);
+  const [currentId, setCurrentId] = useState<string>('u10');
+  const [adminUnlocked, setAdminUnlocked] = useState<boolean>(false);
+  const [showPin, setShowPin] = useState<boolean>(false);
+  const [pinInput, setPinInput] = useState<string>('');
+
+  const [games, setGames] = useState<SeasonGame[]>(SEASON_GAMES);
+  const [selectedGameKey, setSelectedGameKey] = useState<string>('2026-12-13');
+  const [monthFilter, setMonthFilter] = useState<string>('ALL');
+  const [tasks, setTasks] = useState<OpsTask[]>(INITIAL_TASKS);
+  const [levelTab, setLevelTab] = useState<LevelTab>('EVENT LEVEL');
+  const [shiftFilter, setShiftFilter] = useState<'ALL' | 'AM' | 'MID' | 'EVENT'>('ALL');
+  const [taskCursor, setTaskCursor] = useState<number>(0);
+  const [cardCursor, setCardCursor] = useState<number>(9);
+  const [, setTick] = useState<number>(0);
+
+  const [playing, setPlaying] = useState<boolean>(true);
+  const [track, setTrack] = useState<TrackItem>(TRACKS[0]);
+  const [channel, setChannel] = useState<ChannelItem | null>(null);
+  const [showMedia, setShowMedia] = useState<boolean>(false);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const loopRef = useRef<number | null>(null);
+
+  const [showProfile, setShowProfile] = useState<boolean>(false);
+  const [pName, setPName] = useState<string>('TRENT WHITE');
+  const [pPhone, setPPhone] = useState<string>('210-555-0191');
+  const [pShift, setPShift] = useState<ShiftCode>('AM');
+
+  const [showComms, setShowComms] = useState<boolean>(false);
+  const [msgInput, setMsgInput] = useState<string>('');
+  const [feed, setFeed] = useState<Array<{ id: string; who: string; text: string; time: string }>>([
+    { id: 'f1', who: 'COLIN SERKOWSKI (CS)', text: 'Season schedule synced through April 2027 (CT).', time: '6:05 PM' }
+  ]);
+
+  const [alertBanner, setAlertBanner] = useState<string | null>(null);
+  const [assignTaskObj, setAssignTaskObj] = useState<OpsTask | null>(null);
+  const [editCallInUser, setEditCallInUser] = useState<CrewProfile | null>(null);
+  const [callInNote, setCallInNote] = useState<string>('CALLED OUT');
+  const [callInSub, setCallInSub] = useState<string>('');
+  const [newTaskText, setNewTaskText] = useState<string>('');
+  const [newTaskLevel, setNewTaskLevel] = useState<LevelTab>('EVENT LEVEL');
+  const [showAddTask, setShowAddTask] = useState<boolean>(false);
+  const [showAddGame, setShowAddGame] = useState<boolean>(false);
+  const [addGameDate, setAddGameDate] = useState<string>('APR 14');
+  const [addGameMatchup, setAddGameMatchup] = useState<string>('');
+  const [addGameTime, setAddGameTime] = useState<string>('7:00 PM CT');
+
+  const me = roster.find(r => r.id === currentId) || roster[0];
+  const isAdmin = me.role === 'LEAD' || me.role === 'MANAGEMENT' || adminUnlocked;
+  const activeGame = games.find(g => g.key === selectedGameKey) || games[0];
+
+  useEffect(() => {
+    const t = setInterval(() => setTick(n => n + 1), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  const ringDing = () => {
+    try {
+      const Ctx = window.AudioContext || (window as any).webkitAudioContext;
+      const ctx = new Ctx();
+      [880, 1174.66].forEach((hz, idx) => {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.frequency.setValueAtTime(hz, ctx.currentTime + idx * 0.12);
+        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.12 + 0.3);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(ctx.currentTime + idx * 0.12);
+        o.stop(ctx.currentTime + idx * 0.12 + 0.32);
+      });
+    } catch {}
+  };
+
+  useEffect(() => {
+    if (loopRef.current) window.clearInterval(loopRef.current);
+    if (!playing) return;
+    const Ctx = window.AudioContext || (window as any).webkitAudioContext;
+    if (!Ctx) return;
+    if (!audioCtxRef.current) audioCtxRef.current = new Ctx();
+    const ctx = audioCtxRef.current;
+    const unlock = () => { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); };
+    window.addEventListener('pointerdown', unlock, { once: true });
+    window.addEventListener('keydown', unlock, { once: true });
+
+    let i = 0;
+    loopRef.current = window.setInterval(() => {
+      if (!playing || ctx.state !== 'running') return;
+      try {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = track.id === 'fly' ? 'sine' : 'triangle';
+        o.frequency.setValueAtTime(track.notes[i % track.notes.length], ctx.currentTime);
+        g.gain.setValueAtTime(0.001, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.035, ctx.currentTime + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.0008, ctx.currentTime + (track.tempo / 1000) * 0.85);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(); o.stop(ctx.currentTime + (track.tempo / 1000) * 0.9);
+        i++;
+      } catch {}
+    }, track.tempo);
+
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+      if (loopRef.current) window.clearInterval(loopRef.current);
+    };
+  }, [playing, track]);
+
+  const cardSurface = fiestaTheme
+    ? 'bg-[#09181C]/95 border-[#00B2A9]/60'
+    : 'bg-[#0E1116]/95 border-[#C4CED4]/35';
+  const goldPill = fiestaTheme
+    ? 'bg-gradient-to-r from-[#00B2A9] via-[#FFCD00] to-[#EF426F] text-black'
+    : 'bg-gradient-to-r from-[#FDE68A] via-white to-[#C4CED4] text-black';
+
+  const visibleTasks = tasks.filter(t => t.level === levelTab && (shiftFilter === 'ALL' || t.shift === shiftFilter));
+  const safeCursor = visibleTasks.length > 0 ? Math.min(taskCursor, visibleTasks.length - 1) : 0;
+  const currentTask = visibleTasks[safeCursor] || null;
+
+  const months = ['ALL', 'OCT 2026', 'NOV 2026', 'DEC 2026', 'JAN 2027', 'FEB 2027', 'MAR 2027', 'APR 2027'];
+  const visibleGames = games.filter(g => monthFilter === 'ALL' || g.monthLabel === monthFilter);
+
+  if (stage === 'INVITE_WELCOME') {
+    return (
+      <div
+        onClick={() => { ringDing(); setStage('ROSTER_DECK'); }}
+        className="min-h-screen bg-[#040B09] text-white flex flex-col justify-between p-5 cursor-pointer select-none"
+      >
+        <div className="flex items-center justify-between" onClick={e => e.stopPropagation()}>
+          <span className="px-3 py-1 rounded-full bg-white/10 border border-amber-400/40 text-[11px] font-bold text-amber-200">
+            {activeGame.dateLabel} • {activeGame.time}
+          </span>
+          <button onClick={() => setShowMedia(true)} className="w-10 h-10 rounded-full p-[2px] bg-gradient-to-tr from-[#B45309] via-[#FFCD00] to-[#FEF08A] flex items-center justify-center" title="Playlist & Radio">
+            <span className="w-full h-full rounded-full bg-[#090B0E] flex items-center justify-center">
+              <Disc size={17} className={`text-[#FFCD00] ${playing ? 'animate-spin' : ''}`} />
+            </span>
+          </button>
+        </div>
+
+        <div className="my-auto rounded-3xl border-2 border-amber-400/60 bg-gradient-to-b from-[#0A1A15] to-[#050A08] p-6 text-center space-y-3 shadow-2xl">
+          <span className="text-[10px] font-black tracking-[0.25em] text-[#FFCD00] uppercase block">
+            2026–27 SEASON SYNCED • SPURS OPS PULSE
+          </span>
+          <h1 className="text-3xl font-serif font-bold text-amber-100">
+            {activeGame.matchup}
+          </h1>
+          <p className="text-xs text-amber-100/80 font-mono">
+            {activeGame.venue} • {playing ? `Playing: ${track.title}` : 'Sound Ready'}
+          </p>
+          <div className="pt-2">
+            <span className={`inline-flex items-center gap-2 px-6 py-3 rounded-full text-xs font-black uppercase ${goldPill}`}>
+              <Sparkles size={14} /> Tap Card to Enter Check-In
+            </span>
+          </div>
+        </div>
+
+        <div className="text-center text-[10px] text-amber-200/60 uppercase tracking-widest">
+          {games.length} SEASON GAMES LOADED • SAN ANTONIO SPURS
+        </div>
+      </div>
+    );
+  }
+
+  if (stage === 'ROSTER_DECK') {
+    const sorted = [...roster].sort((a, b) => a.name.localeCompare(b.name));
+    const picked = sorted[Math.max(0, Math.min(sorted.length - 1, cardCursor))] || sorted[0];
+
+    return (
+      <div className="min-h-screen bg-[#040B09] text-white flex flex-col justify-between p-5 select-none">
+        <div className="flex justify-between items-center">
+          <button onClick={() => setStage('INVITE_WELCOME')} className="px-3 py-1.5 rounded-full bg-white/10 border border-white/20 text-xs font-bold">&larr; Welcome</button>
+          <button onClick={() => { setPName(picked.name); setPPhone(picked.phone); setPShift(picked.shift); setShowProfile(true); }} className="px-3 py-1.5 rounded-full bg-white/10 border border-amber-400/40 text-xs font-bold text-amber-200 flex items-center gap-1">
+            <UserCheck size={13} /> Phone / Profile
+          </button>
+        </div>
+
+        <div className="my-auto space-y-4 max-w-md w-full mx-auto">
+          <div className="text-center">
+            <span className="text-[10px] font-black uppercase tracking-widest text-amber-300">CREW CHECK-IN</span>
+            <h2 className="text-2xl font-serif font-bold text-white mt-0.5">{picked.name}</h2>
+            <p className="text-xs font-mono text-[#5EEAD4]">{picked.callTime} {picked.phone ? `• ${picked.phone}` : ''}</p>
+          </div>
+
+          <div className="rounded-3xl border-2 border-amber-400/60 bg-[#0B1713] p-5 text-center space-y-3">
+            <div className="w-16 h-16 mx-auto rounded-full bg-amber-400/15 border border-amber-300 flex items-center justify-center text-2xl font-black text-amber-200">
+              {picked.name[0]}
+            </div>
+            <div className="flex justify-center gap-2">
+              {(['AM', 'MID', 'EVENT'] as const).map(s => (
+                <button key={s} onClick={() => setRoster(prev => prev.map(r => (r.id === picked.id ? { ...r, shift: s } : r)))} className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase border ${picked.shift === s ? goldPill : 'bg-white/5 border-white/15 text-white/70'}`}>
+                  {s}
+                </button>
+              ))}
+            </div>
+            <div className="flex justify-between items-center pt-2">
+              <button disabled={cardCursor <= 0} onClick={() => setCardCursor(c => Math.max(0, c - 1))} className="px-4 py-2 rounded-xl bg-white/10 text-xs font-bold disabled:opacity-30">&lt; Prev</button>
+              <span className="text-xs font-mono">{cardCursor + 1} / {sorted.length}</span>
+              <button disabled={cardCursor >= sorted.length - 1} onClick={() => setCardCursor(c => Math.min(sorted.length - 1, c + 1))} className="px-4 py-2 rounded-xl bg-white/10 text-xs font-bold disabled:opacity-30">Next &gt;</button>
+            </div>
+          </div>
+
+          <button
+            onClick={() => {
+              const sh: ShiftCode = picked.shift === 'AM' || picked.shift === 'MID' || picked.shift === 'EVENT' ? picked.shift : 'AM';
+              setRoster(prev => prev.map(r => (r.id === picked.id ? { ...r, shift: sh, onFloor: true, checkedOutAt: undefined } : r)));
+              setCurrentId(picked.id);
+              ringDing();
+              setStage('MAIN_APP');
+            }}
+            className={`w-full py-3.5 rounded-2xl text-xs font-black uppercase flex items-center justify-center gap-2 ${goldPill}`}
+          >
+            Check In &amp; Open Ops <ArrowRight size={15} />
+          </button>
+        </div>
+
+        <div />
+      </div>
+    );
+  }
+
+  return (
+    <div className={`min-h-screen pb-24 ${fiestaTheme ? 'bg-[#041316] text-white' : 'bg-[#05070A] text-white'}`}>
+      {alertBanner && (
+        <div onClick={() => setAlertBanner(null)} className="fixed top-3 inset-x-3 z-50 max-w-md mx-auto rounded-2xl bg-[#11151C] border-2 border-[#FFCD00] p-3 text-xs font-black uppercase shadow-2xl cursor-pointer">
+          {alertBanner}
+        </div>
+      )}
+
+      <header className="sticky top-0 z-30 bg-[#07090D]/95 border-b border-white/15 px-4 py-2.5 backdrop-blur-md">
+        <div className="max-w-lg mx-auto flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <span className="text-[10px] font-black uppercase text-[#5EEAD4] block truncate">{activeGame.matchup}</span>
+            <span className="text-[11px] font-mono text-[#FFCD00] block truncate">{activeGame.dateLabel} • {activeGame.time} • {getShiftEndCountdown(me.shift)}</span>
+          </div>
+          <div className="flex items-center gap-1.5 flex-shrink-0">
+            <button onClick={() => setShowMedia(true)} className="w-9 h-9 rounded-full p-[2px] bg-gradient-to-tr from-[#B45309] via-[#FFCD00] to-[#FEF08A] flex items-center justify-center">
+              <span className="w-full h-full rounded-full bg-[#090B0E] flex items-center justify-center"><Disc size={15} className="text-[#FFCD00]" /></span>
+            </button>
+            <button onClick={() => setShowComms(true)} className="w-9 h-9 rounded-full bg-white/10 border border-amber-400/50 flex items-center justify-center"><Phone size={14} className="text-[#FFCD00]" /></button>
+            {me.onFloor ? (
+              <button onClick={() => { setRoster(prev => prev.map(r => (r.id === me.id ? { ...r, onFloor: false, checkedOutAt: new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) } : r))); setAlertBanner(`${me.name} checked out.`); }} className="px-2.5 py-1.5 rounded-xl bg-[#EF426F]/25 border border-[#EF426F] text-[10px] font-black uppercase flex items-center gap-1"><LogOut size={11} /> OUT</button>
+            ) : (
+              <button onClick={() => { setRoster(prev => prev.map(r => (r.id === me.id ? { ...r, onFloor: true, checkedOutAt: undefined } : r))); ringDing(); }} className="px-2.5 py-1.5 rounded-xl bg-[#00B2A9]/25 border border-[#00B2A9] text-[10px] font-black uppercase">IN</button>
+            )}
+          </div>
+        </div>
+
+        <div className="max-w-lg mx-auto flex gap-1.5 overflow-x-auto no-scrollbar pt-2">
+          {CHANNELS.map(c => (
+            <button key={c.id} onClick={() => { setChannel(c); setPlaying(true); }} className={`flex-shrink-0 px-2.5 py-1 rounded-full text-[9px] font-black uppercase border flex items-center gap-1 ${channel?.id === c.id ? 'bg-[#FFCD00] text-black border-[#FFCD00]' : 'bg-black/60 border-white/15 text-white/80'}`}>
+              {c.kind === 'RADIO' ? <Radio size={10} /> : <Headphones size={10} />}
+              {c.name}
+            </button>
+          ))}
+        </div>
+      </header>
+
+      <main className="max-w-lg mx-auto p-4 space-y-3.5">
+        {hub === 'TASKS' && (
+          <>
+            <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+              {(['EVENT LEVEL', 'CHARTER', 'PLAZA', 'TERRACE', 'BALCONY', 'HOT SHEET'] as LevelTab[]).map(lv => (
+                <button key={lv} onClick={() => { setLevelTab(lv); setTaskCursor(0); }} className={`px-3 py-1.5 rounded-full text-[10px] font-black uppercase whitespace-nowrap border ${levelTab === lv ? goldPill : 'bg-white/5 border-white/10 text-white/75'}`}>{lv}</button>
+              ))}
+            </div>
+
+            <div className="flex gap-1.5">
+              {(['ALL', 'AM', 'MID', 'EVENT'] as const).map(sf => (
+                <button key={sf} onClick={() => { setShiftFilter(sf); setTaskCursor(0); }} className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase border ${shiftFilter === sf ? 'bg-[#00B2A9] text-black border-[#00B2A9]' : 'bg-white/5 border-white/10 text-white/75'}`}>{sf}</button>
+              ))}
+            </div>
+
+            {currentTask ? (
+              <div className={`rounded-3xl border-2 p-4 space-y-3 ${cardSurface}`}>
+                <div className="flex justify-between items-center text-[10px] font-black uppercase">
+                  <span className="text-[#FFCD00]">TASK {safeCursor + 1} / {visibleTasks.length} • {currentTask.zone}</span>
+                  <span className="text-[#5EEAD4]">{currentTask.shift} SHIFT</span>
+                </div>
+
+                <div className="rounded-2xl bg-[#F4F6F8] text-[#09090B] p-4 space-y-2">
+                  <div className="flex justify-between items-center">
+                    <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-black/10">{currentTask.status}</span>
+                    {currentTask.assignedTo && <span className="text-[10px] font-black uppercase text-[#B45309]">ASSIGNED: {currentTask.assignedTo}</span>}
+                  </div>
+                  <p className="text-sm font-black uppercase leading-snug">{currentTask.title}</p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button onClick={() => setTasks(prev => prev.map(t => (t.id === currentTask.id ? { ...t, assignedTo: me.name, status: 'claimed' } : t)))} className={`py-2.5 rounded-xl text-xs font-black uppercase ${goldPill}`}>Claim Task</button>
+                  {isAdmin && (
+                    <button onClick={() => setAssignTaskObj(currentTask)} className="py-2.5 rounded-xl bg-white/10 border border-white/20 text-xs font-black uppercase">Assign</button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button onClick={() => { setTasks(prev => prev.map(t => (t.id === currentTask.id ? { ...t, status: 'done' } : t))); ringDing(); }} className="py-2.5 rounded-xl bg-[#00B2A9]/25 border border-[#00B2A9] text-xs font-black uppercase flex items-center justify-center gap-1"><CheckCircle2 size={14} /> SWISH</button>
+                  <button onClick={() => setTasks(prev => prev.map(t => (t.id === currentTask.id ? { ...t, status: 'blocked' } : t)))} className="py-2.5 rounded-xl bg-[#EF426F]/20 border border-[#EF426F] text-xs font-black uppercase flex items-center justify-center gap-1"><AlertOctagon size={14} /> CLANK</button>
+                </div>
+
+                <div className="flex justify-between items-center pt-1">
+                  <button disabled={safeCursor <= 0} onClick={() => setTaskCursor(c => Math.max(0, c - 1))} className="px-3 py-1.5 rounded-xl bg-white/10 text-xs font-bold disabled:opacity-30">&lt; Prev Task</button>
+                  <button disabled={safeCursor >= visibleTasks.length - 1} onClick={() => setTaskCursor(c => Math.min(visibleTasks.length - 1, c + 1))} className="px-3 py-1.5 rounded-xl bg-white/10 text-xs font-bold disabled:opacity-30">Next Task &gt;</button>
+                </div>
+              </div>
+            ) : (
+              <div className={`rounded-2xl border p-6 text-center text-xs font-bold text-white/60 ${cardSurface}`}>No tasks in this filter.</div>
+            )}
+          </>
+        )}
+
+        {hub === 'SCHEDULE' && (
+          <div className="space-y-3">
+            <div className={`rounded-2xl border p-4 flex items-center justify-between gap-2 ${cardSurface}`}>
+              <div>
+                <span className="text-[10px] font-black uppercase text-[#FFCD00] block">{activeGame.weekMode} • {activeGame.venue}</span>
+                <h2 className="text-base font-black uppercase">{activeGame.matchup}</h2>
+                <span className="text-xs text-[#5EEAD4]">{activeGame.dateLabel} • {activeGame.time} {activeGame.result ? `• ${activeGame.result}` : ''}</span>
+              </div>
+              {isAdmin && activeGame.weekMode === 'WEEK 2: DRAFT' && (
+                <button
+                  onClick={() => {
+                    setGames(prev => prev.map(g => (g.key === activeGame.key ? { ...g, weekMode: 'WEEK 1: FINAL' } : g)));
+                    setAlertBanner(`${activeGame.dateLabel} promoted to WEEK 1: FINAL.`);
+                  }}
+                  className="px-3 py-2 rounded-xl bg-[#00B2A9] text-black text-[10px] font-black uppercase flex-shrink-0"
+                >
+                  Mark Final
+                </button>
+              )}
+            </div>
+
+            <div className="flex justify-between items-center gap-2">
+              <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+                {months.map(m => (
+                  <button key={m} onClick={() => setMonthFilter(m)} className={`px-2.5 py-1 rounded-full text-[9px] font-black uppercase whitespace-nowrap border ${monthFilter === m ? goldPill : 'bg-white/5 border-white/10 text-white/75'}`}>{m}</button>
+                ))}
+              </div>
+              {isAdmin && (
+                <button onClick={() => setShowAddGame(true)} className="px-2.5 py-1 rounded-lg bg-white/10 border border-white/20 text-[10px] font-black uppercase flex items-center gap-1 flex-shrink-0"><Plus size={11} /> Game</button>
+              )}
+            </div>
+
+            <div className="space-y-2 max-h-[62vh] overflow-y-auto pr-1">
+              {visibleGames.map(g => (
+                <button
+                  key={g.key}
+                  onClick={() => { setSelectedGameKey(g.key); setTaskCursor(0); }}
+                  className={`w-full p-3 rounded-2xl border text-left flex justify-between items-center gap-2 ${g.key === selectedGameKey ? `${goldPill} border-white` : `${cardSurface} text-white`}`}
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-black uppercase truncate">{g.matchup}</div>
+                    <div className="text-[10px] opacity-80 truncate">{g.dateLabel} • {g.time} • {g.venue}</div>
+                  </div>
+                  <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded bg-black/30 flex-shrink-0">
+                    {g.result || g.weekMode}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {hub === 'ROSTER' && (
+          <div className="space-y-2.5">
+            <div className="flex justify-between items-center">
+              <h2 className="text-base font-black uppercase">CREW ROSTER (A–Z)</h2>
+              <button onClick={() => { setPName(me.name); setPPhone(me.phone); setPShift(me.shift); setShowProfile(true); }} className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase ${goldPill}`}>Edit Phone / Profile</button>
+            </div>
+            {[...roster].sort((a, b) => a.name.localeCompare(b.name)).map(r => (
+              <div key={r.id} className={`rounded-2xl border p-3 flex items-center justify-between gap-2 ${cardSurface}`}>
+                <div>
+                  <div className="text-xs font-black uppercase">{r.name} <span className="text-[10px] text-[#5EEAD4]">({r.shift})</span></div>
+                  <div className="text-[10px] font-mono text-white/70">{r.callTime} {r.phone ? `• ${r.phone}` : ''}</div>
+                </div>
+                <div className="flex gap-1.5">
+                  {isAdmin && (
+                    <button onClick={() => { setEditCallInUser(r); setCallInNote(r.callInReason || 'CALLED OUT'); setCallInSub(r.replacedBy || ''); }} className="px-2 py-1 rounded-lg bg-white/10 text-[9px] font-black uppercase text-[#FFCD00]">Call-In</button>
+                  )}
+                  <button
+                    onClick={() => setRoster(prev => prev.map(x => (x.id === r.id ? { ...x, onFloor: !x.onFloor, checkedOutAt: x.onFloor ? new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : undefined } : x)))}
+                    className={`px-2.5 py-1 rounded-lg text-[9px] font-black uppercase ${r.onFloor ? 'bg-[#EF426F]/25 text-[#FDA4AF]' : 'bg-[#00B2A9]/25 text-[#5EEAD4]'}`}
+                  >
+                    {r.onFloor ? 'Check Out' : 'Check In'}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {hub === 'HOME' && (
+          <div className="space-y-3">
+            <div className={`rounded-2xl border p-4 flex items-center justify-between ${cardSurface}`}>
+              <div>
+                <div className="text-sm font-black uppercase">{me.name}</div>
+                <div className="text-xs font-mono text-[#5EEAD4]">{me.phone || 'No phone saved'} • {me.shift} SHIFT</div>
+              </div>
+              <button onClick={() => setFiestaTheme(f => !f)} className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase ${goldPill}`}>
+                {fiestaTheme ? 'Fiesta On' : 'Silver Mode'}
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button onClick={() => setStage('ROSTER_DECK')} className={`py-3 rounded-2xl text-xs font-black uppercase ${goldPill}`}>Player Check-In Deck</button>
+              <button onClick={() => { setPName(me.name); setPPhone(me.phone); setPShift(me.shift); setShowProfile(true); }} className="py-3 rounded-2xl bg-white/10 border border-white/20 text-xs font-black uppercase">Phone &amp; Profile</button>
+            </div>
+          </div>
+        )}
+      </main>
+
+      <footer className="fixed bottom-0 inset-x-0 z-30 bg-[#07090D]/95 border-t border-white/15 px-4 py-2.5 backdrop-blur-md">
+        <div className="max-w-md mx-auto flex justify-between items-center text-[10px] font-black uppercase">
+          <button onClick={() => setHub('HOME')} className={`flex flex-col items-center gap-0.5 ${hub === 'HOME' ? 'text-[#FFCD00]' : 'text-white/60'}`}><Home size={18} />Home</button>
+          <button onClick={() => setHub('SCHEDULE')} className={`flex flex-col items-center gap-0.5 ${hub === 'SCHEDULE' ? 'text-[#FFCD00]' : 'text-white/60'}`}><CalendarIcon size={18} />Schedule</button>
+          <button onClick={() => setHub('TASKS')} className={`flex flex-col items-center gap-0.5 ${hub === 'TASKS' ? 'text-[#FFCD00]' : 'text-white/60'}`}><Sparkles size={18} />Tasks</button>
+          <button onClick={() => setHub('ROSTER')} className={`flex flex-col items-center gap-0.5 ${hub === 'ROSTER' ? 'text-[#FFCD00]' : 'text-white/60'}`}><Users size={18} />Roster</button>
+          {isAdmin ? (
+            <button onClick={() => setShowAddTask(true)} className="flex flex-col items-center gap-0.5 text-[#5EEAD4]"><UploadCloud size={18} />Dispatch</button>
+          ) : (
+            <button onClick={() => setShowPin(true)} className="flex flex-col items-center gap-0.5 text-white/40"><ShieldCheck size={18} />Admin</button>
+          )}
+        </div>
+      </footer>
+
+      {showMedia && (
+        <div className="fixed inset-0 z-50 bg-black/85 flex items-end sm:items-center justify-center p-4">
+          <div className="bg-[#0D1016] border-2 border-[#FFCD00] w-full max-w-md rounded-3xl p-4 max-h-[85vh] overflow-y-auto space-y-2.5">
+            <div className="flex justify-between items-center border-b border-white/10 pb-2">
+              <div className="text-xs font-black uppercase">{channel ? channel.name : track.title}</div>
+              <div className="flex gap-2">
+                <button onClick={() => setPlaying(p => !p)} className="px-3 py-1 rounded-full bg-[#FFCD00] text-black text-[10px] font-black uppercase">{playing ? 'Pause' : 'Play'}</button>
+                <button onClick={() => setShowMedia(false)}><X size={18} /></button>
+              </div>
+            </div>
+            {TRACKS.map(t => (
+              <div key={t.id} onClick={() => { setTrack(t); setChannel(null); setPlaying(true); ringDing(); }} className={`p-3 rounded-xl border flex justify-between items-center cursor-pointer ${track.id === t.id ? 'bg-[#FFCD00]/20 border-[#FFCD00]' : 'bg-black/50 border-white/10'}`}>
+                <div>
+                  <span className="text-[8px] font-black uppercase px-1.5 py-0.5 rounded bg-[#FFCD00] text-black">{t.badge}</span>
+                  <div className="text-xs font-black uppercase mt-0.5">{t.title}</div>
+                  <div className="text-[10px] text-white/60">{t.subtitle}</div>
+                </div>
+                <a href={t.url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} className="p-2 rounded-lg bg-white/10"><ExternalLink size={14} /></a>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {showProfile && (
+        <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+          <div className="bg-[#0D1016] border-2 border-[#FFCD00] w-full max-w-sm rounded-2xl p-4 space-y-3">
+            <div className="flex justify-between items-center"><h3 className="text-xs font-black uppercase">CREW LOGIN / PHONE PROFILE</h3><button onClick={() => setShowProfile(false)}><X size={18} /></button></div>
+            <input value={pName} onChange={e => setPName(e.target.value)} placeholder="NAME" className="w-full bg-black/70 border border-white/20 rounded-xl p-2.5 text-xs font-black uppercase" />
+            <input value={pPhone} onChange={e => setPPhone(e.target.value)} placeholder="PHONE (210-...)" className="w-full bg-black/70 border border-white/20 rounded-xl p-2.5 text-xs font-mono" />
+            <select value={pShift} onChange={e => setPShift(e.target.value as ShiftCode)} className="w-full bg-black/70 border border-white/20 rounded-xl p-2.5 text-xs font-black uppercase">
+              <option value="AM">AM SHIFT</option><option value="MID">MID SHIFT</option><option value="EVENT">EVENT SHIFT</option>
+            </select>
+            <button
+              onClick={() => {
+                if (!pName.trim()) return;
+                const upper = pName.trim().toUpperCase();
+                const found = roster.find(r => r.name === upper || (pPhone && r.phone === pPhone.trim()));
+                if (found) {
+                  setRoster(prev => prev.map(r => (r.id === found.id ? { ...r, name: upper, phone: pPhone.trim(), shift: pShift, onFloor: true } : r)));
+                  setCurrentId(found.id);
+                } else {
+                  const id = `u-${Date.now()}`;
+                  setRoster(prev => [...prev, { id, name: upper, role: 'CREW', shift: pShift, callTime: `${pShift} SHIFT`, phone: pPhone.trim(), onFloor: true }]);
+                  setCurrentId(id);
+                }
+                setShowProfile(false);
+                ringDing();
+              }}
+              className={`w-full py-2.5 rounded-xl text-xs font-black uppercase ${goldPill}`}
+            >
+              Save Profile
+            </button>
+          </div>
+        </div>
+      )}
+
+      {showComms && (
+        <div className="fixed inset-0 z-50 bg-black/85 flex items-end sm:items-center justify-center p-4">
+          <div className="bg-[#0D1016] border-2 border-[#FFCD00] w-full max-w-md rounded-3xl p-4 max-h-[80vh] flex flex-col space-y-2.5">
+            <div className="flex justify-between items-center"><h3 className="text-xs font-black uppercase">FLOOR COMMS &amp; LEAD CALLS</h3><button onClick={() => setShowComms(false)}><X size={18} /></button></div>
+            <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+              {roster.filter(r => r.phone).map(r => (
+                <a key={r.id} href={`tel:${r.phone}`} className="px-2.5 py-1 rounded-lg bg-[#00B2A9]/20 border border-[#00B2A9] text-[10px] font-black whitespace-nowrap flex items-center gap-1">
+                  <Phone size={10} /> {r.name.split(' ')[0]} ({r.phone})
+                </a>
+              ))}
+            </div>
+            <div className="flex-1 overflow-y-auto space-y-1.5">
+              {feed.map(m => (
+                <div key={m.id} className="p-2.5 rounded-xl bg-black/60 border border-white/10 text-xs">
+                  <div className="text-[9px] font-black text-[#5EEAD4]">{m.who} • {m.time}</div>
+                  <div>{m.text}</div>
+                </div>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <input value={msgInput} onChange={e => setMsgInput(e.target.value)} placeholder="Floor update..." className="flex-1 bg-black/70 border border-white/20 rounded-xl px-3 py-2 text-xs" />
+              <button onClick={() => { if (!msgInput.trim()) return; setFeed(prev => [...prev, { id: `f-${Date.now()}`, who: me.name, text: msgInput.trim(), time: 'NOW' }]); setMsgInput(''); }} className="px-3 rounded-xl bg-[#00B2A9] text-black font-black"><Send size={14} /></button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {isAdmin && assignTaskObj && (
+        <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+          <div className="bg-[#0D1016] border-2 border-[#FFCD00] w-full max-w-sm rounded-2xl p-4 space-y-2">
+            <div className="flex justify-between items-center"><h3 className="text-xs font-black uppercase">ASSIGN TASK</h3><button onClick={() => setAssignTaskObj(null)}><X size={18} /></button></div>
+            {roster.filter(r => r.shift !== 'OFF' && r.shift !== 'CALL-IN').map(r => (
+              <button key={r.id} onClick={() => { setTasks(prev => prev.map(t => (t.id === assignTaskObj.id ? { ...t, assignedTo: r.name, status: 'claimed' } : t))); setAssignTaskObj(null); ringDing(); setAlertBanner(`Assigned to ${r.name}: ${assignTaskObj.title}`); }} className="w-full p-2 rounded-lg bg-white/5 hover:bg-[#FFCD00] hover:text-black text-left text-xs font-black uppercase">
+                {r.name} ({r.shift})
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {isAdmin && editCallInUser && (
+        <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+          <div className="bg-[#0D1016] border-2 border-[#EF426F] w-full max-w-sm rounded-2xl p-4 space-y-2.5">
+            <div className="flex justify-between items-center"><h3 className="text-xs font-black uppercase">CALL-IN: {editCallInUser.name}</h3><button onClick={() => setEditCallInUser(null)}><X size={18} /></button></div>
+            <input value={callInNote} onChange={e => setCallInNote(e.target.value)} placeholder="REASON" className="w-full bg-black/70 border border-white/20 rounded-xl p-2 text-xs font-black uppercase" />
+            <input value={callInSub} onChange={e => setCallInSub(e.target.value)} placeholder="SUB NAME (OPTIONAL)" className="w-full bg-black/70 border border-white/20 rounded-xl p-2 text-xs font-black uppercase" />
+            <button onClick={() => { setRoster(prev => prev.map(r => (r.id === editCallInUser.id ? { ...r, shift: 'CALL-IN', callTime: callInSub.trim() ? `CALL-IN (${callInNote.toUpperCase()}) • SUB: ${callInSub.trim().toUpperCase()}` : `CALL-IN (${callInNote.toUpperCase()})`, onFloor: false } : r))); setEditCallInUser(null); }} className="w-full py-2.5 rounded-xl bg-[#EF426F] text-white text-xs font-black uppercase">Save Call-In</button>
+          </div>
+        </div>
+      )}
+
+      {isAdmin && showAddTask && (
+        <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+          <div className="bg-[#0D1016] border-2 border-[#FFCD00] w-full max-w-sm rounded-2xl p-4 space-y-2.5">
+            <div className="flex justify-between items-center"><h3 className="text-xs font-black uppercase">DISPATCH TASK</h3><button onClick={() => setShowAddTask(false)}><X size={18} /></button></div>
+            <select value={newTaskLevel} onChange={e => setNewTaskLevel(e.target.value as LevelTab)} className="w-full bg-black/70 border border-white/20 rounded-xl p-2 text-xs font-black uppercase">
+              {(['EVENT LEVEL', 'CHARTER', 'PLAZA', 'TERRACE', 'BALCONY', 'HOT SHEET'] as LevelTab[]).map(l => <option key={l} value={l}>{l}</option>)}
+            </select>
+            <input value={newTaskText} onChange={e => setNewTaskText(e.target.value)} placeholder="TASK DESCRIPTION" className="w-full bg-black/70 border border-white/20 rounded-xl p-2.5 text-xs font-black uppercase" />
+            <button onClick={() => { if (!newTaskText.trim()) return; setTasks(prev => [{ id: `t-${Date.now()}`, level: newTaskLevel, title: newTaskText.trim().toUpperCase(), zone: activeGame.matchup, shift: 'MID', assignedTo: null, status: 'open' }, ...prev]); setNewTaskText(''); setShowAddTask(false); setLevelTab(newTaskLevel); setHub('TASKS'); ringDing(); }} className={`w-full py-2.5 rounded-xl text-xs font-black uppercase ${goldPill}`}>Deploy Task</button>
+          </div>
+        </div>
+      )}
+
+      {isAdmin && showAddGame && (
+        <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+          <div className="bg-[#0D1016] border-2 border-[#FFCD00] w-full max-w-sm rounded-2xl p-4 space-y-2.5">
+            <div className="flex justify-between items-center"><h3 className="text-xs font-black uppercase">ADD SCHEDULE GAME</h3><button onClick={() => setShowAddGame(false)}><X size={18} /></button></div>
+            <input value={addGameDate} onChange={e => setAddGameDate(e.target.value)} placeholder="DATE (e.g. APR 14)" className="w-full bg-black/70 border border-white/20 rounded-xl p-2 text-xs font-black uppercase" />
+            <input value={addGameMatchup} onChange={e => setAddGameMatchup(e.target.value)} placeholder="MATCHUP (e.g. SPURS VS OPPONENT)" className="w-full bg-black/70 border border-white/20 rounded-xl p-2 text-xs font-black uppercase" />
+            <input value={addGameTime} onChange={e => setAddGameTime(e.target.value)} placeholder="TIME (e.g. 7:00 PM CT)" className="w-full bg-black/70 border border-white/20 rounded-xl p-2 text-xs font-black uppercase" />
+            <button
+              onClick={() => {
+                if (!addGameMatchup.trim()) return;
+                const k = `custom-${Date.now()}`;
+                const ng: SeasonGame = { key: k, dateLabel: addGameDate.trim().toUpperCase(), monthLabel: 'APR 2027', matchup: addGameMatchup.trim().toUpperCase(), time: addGameTime.trim().toUpperCase(), venue: 'Frost Bank Center', isHome: true, status: 'UPCOMING', weekMode: 'WEEK 2: DRAFT' };
+                setGames(prev => [...prev, ng]);
+                setSelectedGameKey(k);
+                setAddGameMatchup('');
+                setShowAddGame(false);
+              }}
+              className={`w-full py-2.5 rounded-xl text-xs font-black uppercase ${goldPill}`}
+            >
+              Save Game
+            </button>
+          </div>
+        </div>
+      )}
+
+      {showPin && (
+        <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+          <div className="bg-[#0D1016] border-2 border-[#FFCD00] w-full max-w-xs rounded-2xl p-4 text-center space-y-2.5">
+            <h3 className="text-xs font-black uppercase">MANAGER PIN (210)</h3>
+            <input type="password" value={pinInput} onChange={e => setPinInput(e.target.value)} className="w-full bg-black/70 border border-white/20 rounded-xl p-2 text-center text-xs font-mono" />
+            <button onClick={() => { if (pinInput === '210') { setAdminUnlocked(true); setShowPin(false); setPinInput(''); } }} className={`w-full py-2 rounded-xl text-xs font-black uppercase ${goldPill}`}>Unlock</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

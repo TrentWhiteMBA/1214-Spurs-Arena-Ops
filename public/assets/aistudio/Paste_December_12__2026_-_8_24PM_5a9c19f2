@@ -1,0 +1,755 @@
+  if (stage === 'WELCOME') {
+    return (
+      <div
+        onClick={() => {
+          ding();
+          setStage('DECK');
+        }}
+        style={backdropStyle}
+        className="relative min-h-screen text-white flex flex-col justify-between p-5 cursor-pointer select-none overflow-hidden"
+      >
+        <AmbientDustOverlay theme={theme} />
+
+        <div className="relative z-10 flex items-center justify-between" onClick={e => e.stopPropagation()}>
+          <span className="px-3 py-1 rounded-full bg-black/70 border border-amber-400/50 text-[11px] font-bold text-amber-200">
+            {activeGame.dateLabel} • {activeGame.time}
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setTheme(t => (t === 'SILVER_BLACK' ? 'FIESTA_CLASSIC' : 'SILVER_BLACK'))}
+              className={`px-2.5 py-1.5 rounded-full text-[10px] font-black uppercase ${goldPill}`}
+            >
+              {theme === 'FIESTA_CLASSIC' ? 'Fiesta' : 'Silver'}
+            </button>
+            <GoldenPlaylistButton playing={playing} onOpen={() => setShowMedia(true)} />
+          </div>
+        </div>
+
+        <div className="relative z-10 my-auto rounded-3xl border-2 border-amber-400/60 bg-black/70 backdrop-blur-md p-6 text-center space-y-3 shadow-2xl">
+          <div className="flex justify-center">
+            <TexasSpursCrest className="w-20 h-20" />
+          </div>
+          <span className="text-[10px] font-black tracking-[0.25em] text-[#FFCD00] uppercase block">
+            FROST BANK CENTER • SPURS OPS PULSE
+          </span>
+          <h1 className="text-3xl font-serif font-bold text-amber-100">{activeGame.matchup}</h1>
+          <p className="text-xs text-amber-100/80 font-mono">
+            {activeGame.venue} • {playing ? `Playing: ${track.title}` : 'Sound Ready'}
+          </p>
+          <div className="pt-2">
+            <span className={`inline-flex items-center gap-2 px-6 py-3 rounded-full text-xs font-black uppercase ${goldPill}`}>
+              <Sparkles size={14} /> Tap Card to Enter Check-In
+            </span>
+          </div>
+        </div>
+
+        <div className="relative z-10 text-center text-[10px] text-amber-200/70 uppercase tracking-widest">
+          {games.length} SEASON GAMES LOADED • SAN ANTONIO SPURS
+        </div>
+      </div>
+    );
+  }
+
+  if (stage === 'DECK') {
+    const sorted = [...roster].sort((a, b) => a.name.localeCompare(b.name));
+    const picked = sorted[Math.max(0, Math.min(sorted.length - 1, cardIdx))] || sorted[0];
+
+    return (
+      <div style={backdropStyle} className="relative min-h-screen text-white flex flex-col justify-between p-5 select-none overflow-hidden">
+        <AmbientDustOverlay theme={theme} />
+
+        <div className="relative z-10 flex justify-between items-center">
+          <button onClick={() => setStage('WELCOME')} className="px-3 py-1.5 rounded-full bg-black/70 border border-white/20 text-xs font-bold">
+            &larr; Welcome
+          </button>
+          <button
+            onClick={() => {
+              setPName(picked.name);
+              setPPhone(picked.phone);
+              setPShift(picked.shift);
+              setShowProfile(true);
+            }}
+            className="px-3 py-1.5 rounded-full bg-black/70 border border-amber-400/40 text-xs font-bold text-amber-200 flex items-center gap-1"
+          >
+            <UserCheck size={13} /> Phone / Profile
+          </button>
+        </div>
+
+        <div className="relative z-10 my-auto space-y-4 max-w-md w-full mx-auto">
+          <div className="text-center">
+            <span className="text-[10px] font-black uppercase tracking-widest text-amber-300">CREW CHECK-IN</span>
+            <h2 className="text-2xl font-serif font-bold text-white mt-0.5">{picked.name}</h2>
+            <p className="text-xs font-mono text-[#5EEAD4]">
+              {picked.callTime} {picked.phone ? `• ${picked.phone}` : ''}
+            </p>
+          </div>
+
+          <div className="rounded-3xl border-2 border-amber-400/60 bg-black/75 backdrop-blur-md p-5 text-center space-y-3">
+            <div className="w-16 h-16 mx-auto rounded-full bg-amber-400/15 border border-amber-300 flex items-center justify-center text-2xl font-black text-amber-200">
+              {picked.name[0]}
+            </div>
+            <div className="flex justify-center gap-2">
+              {(['AM', 'MID', 'EVENT'] as const).map(s => (
+                <button
+                  key={s}
+                  onClick={() => setRoster(prev => prev.map(r => (r.id === picked.id ? { ...r, shift: s } : r)))}
+                  className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase border ${
+                    picked.shift === s ? goldPill : 'bg-white/5 border-white/15 text-white/70'
+                  }`}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+            <div className="flex justify-between items-center pt-2">
+              <button disabled={cardIdx <= 0} onClick={() => setCardIdx(c => Math.max(0, c - 1))} className="px-4 py-2 rounded-xl bg-white/10 text-xs font-bold disabled:opacity-30">
+                &lt; Prev
+              </button>
+              <span className="text-xs font-mono">
+                {cardIdx + 1} / {sorted.length}
+              </span>
+              <button disabled={cardIdx >= sorted.length - 1} onClick={() => setCardIdx(c => Math.min(sorted.length - 1, c + 1))} className="px-4 py-2 rounded-xl bg-white/10 text-xs font-bold disabled:opacity-30">
+                Next &gt;
+              </button>
+            </div>
+          </div>
+
+          <button
+            onClick={() => {
+              const sh: ShiftCode =
+                picked.shift === 'AM' || picked.shift === 'MID' || picked.shift === 'EVENT' ? picked.shift : 'AM';
+              setRoster(prev =>
+                prev.map(r => (r.id === picked.id ? { ...r, shift: sh, onFloor: true, checkedOutAt: undefined } : r))
+              );
+              setMeId(picked.id);
+              ding();
+              setStage('APP');
+            }}
+            className={`w-full py-3.5 rounded-2xl text-xs font-black uppercase flex items-center justify-center gap-2 ${goldPill}`}
+          >
+            Check In &amp; Open Ops <ArrowRight size={15} />
+          </button>
+        </div>
+
+        <div />
+      </div>
+    );
+  }
+
+  return (
+    <div style={backdropStyle} className="relative min-h-screen pb-24 text-white">
+      <AmbientDustOverlay theme={theme} />
+
+      {banner && (
+        <div onClick={() => setBanner(null)} className="fixed top-3 inset-x-3 z-50 max-w-md mx-auto rounded-2xl bg-[#11151C] border-2 border-[#FFCD00] p-3 text-xs font-black uppercase shadow-2xl cursor-pointer">
+          {banner}
+        </div>
+      )}
+
+      <header className="sticky top-0 z-30 bg-[#07090D]/90 border-b border-white/15 px-4 py-2.5 backdrop-blur-md">
+        <div className="max-w-lg mx-auto flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <TexasSpursCrest className="w-9 h-9 flex-shrink-0" />
+            <div className="min-w-0">
+              <span className="text-[10px] font-black uppercase text-[#5EEAD4] block truncate">{activeGame.matchup}</span>
+              <span className="text-[11px] font-mono text-[#FFCD00] block truncate">
+                {activeGame.dateLabel} • {activeGame.time} • {getShiftClock(me.shift)}
+              </span>
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5 flex-shrink-0">
+            <button
+              onClick={() => setTheme(t => (t === 'SILVER_BLACK' ? 'FIESTA_CLASSIC' : 'SILVER_BLACK'))}
+              className={`px-2.5 py-1.5 rounded-xl text-[10px] font-black uppercase ${goldPill}`}
+            >
+              {theme === 'FIESTA_CLASSIC' ? 'Fiesta' : 'Silver'}
+            </button>
+            <GoldenPlaylistButton playing={playing} onOpen={() => setShowMedia(true)} />
+            <CallCommsButton onOpen={() => setShowComms(true)} />
+            {me.onFloor ? (
+              <button
+                onClick={() => {
+                  setRoster(prev =>
+                    prev.map(r =>
+                      r.id === me.id
+                        ? { ...r, onFloor: false, checkedOutAt: new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) }
+                        : r
+                    )
+                  );
+                  setBanner(`${me.name} checked out.`);
+                }}
+                className="px-2.5 py-1.5 rounded-xl bg-[#EF426F]/25 border border-[#EF426F] text-[10px] font-black uppercase flex items-center gap-1"
+              >
+                <LogOut size={11} /> OUT
+              </button>
+            ) : (
+              <button
+                onClick={() => {
+                  setRoster(prev => prev.map(r => (r.id === me.id ? { ...r, onFloor: true, checkedOutAt: undefined } : r)));
+                  ding();
+                }}
+                className="px-2.5 py-1.5 rounded-xl bg-[#00B2A9]/25 border border-[#00B2A9] text-[10px] font-black uppercase"
+              >
+                IN
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="max-w-lg mx-auto">
+          <RadioPodcastBar
+            channels={CHANNELS}
+            activeChannel={channel}
+            onSelect={ch => {
+              setChannel(ch);
+              setPlaying(true);
+            }}
+          />
+        </div>
+      </header>
+
+      <main className="relative z-10 max-w-lg mx-auto p-4 space-y-3.5">
+        {hub === 'TASKS' && (
+          <>
+            <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+              {(['EVENT LEVEL', 'CHARTER', 'PLAZA', 'TERRACE', 'BALCONY', 'HOT SHEET'] as LevelTab[]).map(lv => (
+                <button
+                  key={lv}
+                  onClick={() => {
+                    setLevelTab(lv);
+                    setTaskIdx(0);
+                  }}
+                  className={`px-3 py-1.5 rounded-full text-[10px] font-black uppercase whitespace-nowrap border ${
+                    levelTab === lv ? goldPill : 'bg-black/60 border-white/15 text-white/75'
+                  }`}
+                >
+                  {lv}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex gap-1.5">
+              {(['ALL', 'AM', 'MID', 'EVENT'] as const).map(sf => (
+                <button
+                  key={sf}
+                  onClick={() => {
+                    setShiftFilter(sf);
+                    setTaskIdx(0);
+                  }}
+                  className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase border ${
+                    shiftFilter === sf ? 'bg-[#00B2A9] text-black border-[#00B2A9]' : 'bg-black/60 border-white/15 text-white/75'
+                  }`}
+                >
+                  {sf}
+                </button>
+              ))}
+            </div>
+
+            {currentTask ? (
+              <SwipeableTaskDossierCard
+                task={currentTask}
+                index={safeCursor}
+                total={visibleTasks.length}
+                meName={me.name}
+                isAdmin={isAdmin}
+                cardSurface={cardSurface}
+                goldPill={goldPill}
+                onPrev={() => setTaskIdx(c => Math.max(0, c - 1))}
+                onNext={() => setTaskIdx(c => Math.min(visibleTasks.length - 1, c + 1))}
+                onClaim={() =>
+                  setTasks(prev => prev.map(t => (t.id === currentTask.id ? { ...t, assignedTo: me.name, status: 'claimed' } : t)))
+                }
+                onOpenAssign={() => setAssignTarget(currentTask)}
+                onShot={kind => {
+                  setTasks(prev => prev.map(t => (t.id === currentTask.id ? { ...t, status: kind } : t)));
+                  if (kind === 'done') ding();
+                }}
+              />
+            ) : (
+              <div className={`rounded-2xl border p-6 text-center text-xs font-bold text-white/60 ${cardSurface}`}>
+                No tasks in this filter.
+              </div>
+            )}
+          </>
+        )}
+
+        {hub === 'SCHEDULE' && (
+          <div className="space-y-3">
+            <div className={`rounded-2xl border p-4 flex items-center justify-between gap-2 ${cardSurface}`}>
+              <div>
+                <span className="text-[10px] font-black uppercase text-[#FFCD00] block">
+                  {activeGame.weekMode} • {activeGame.venue}
+                </span>
+                <h2 className="text-base font-black uppercase">{activeGame.matchup}</h2>
+                <span className="text-xs text-[#5EEAD4]">
+                  {activeGame.dateLabel} • {activeGame.time} {activeGame.result ? `• ${activeGame.result}` : ''}
+                </span>
+              </div>
+              {isAdmin && activeGame.weekMode === 'WEEK 2: DRAFT' && (
+                <button
+                  onClick={() => {
+                    setGames(prev => prev.map(g => (g.key === activeGame.key ? { ...g, weekMode: 'WEEK 1: FINAL' } : g)));
+                    setBanner(`${activeGame.dateLabel} promoted to WEEK 1: FINAL.`);
+                  }}
+                  className="px-3 py-2 rounded-xl bg-[#00B2A9] text-black text-[10px] font-black uppercase flex-shrink-0"
+                >
+                  Mark Final
+                </button>
+              )}
+            </div>
+
+            <div className="flex justify-between items-center gap-2">
+              <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+                {months.map(m => (
+                  <button
+                    key={m}
+                    onClick={() => setMonthFilter(m)}
+                    className={`px-2.5 py-1 rounded-full text-[9px] font-black uppercase whitespace-nowrap border ${
+                      monthFilter === m ? goldPill : 'bg-black/60 border-white/15 text-white/75'
+                    }`}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+              {isAdmin && (
+                <button
+                  onClick={() => setShowAddGame(true)}
+                  className="px-2.5 py-1 rounded-lg bg-black/70 border border-white/20 text-[10px] font-black uppercase flex items-center gap-1 flex-shrink-0"
+                >
+                  <Plus size={11} /> Game
+                </button>
+              )}
+            </div>
+
+            <div className="space-y-2 max-h-[60vh] overflow-y-auto pr-1">
+              {visibleGames.map(g => (
+                <button
+                  key={g.key}
+                  onClick={() => {
+                    setGameKey(g.key);
+                    setTaskIdx(0);
+                  }}
+                  className={`w-full p-3 rounded-2xl border text-left flex justify-between items-center gap-2 ${
+                    g.key === gameKey ? `${goldPill} border-white` : `${cardSurface} text-white`
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-black uppercase truncate">{g.matchup}</div>
+                    <div className="text-[10px] opacity-80 truncate">
+                      {g.dateLabel} • {g.time} • {g.venue}
+                    </div>
+                  </div>
+                  <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded bg-black/30 flex-shrink-0">
+                    {g.result || g.weekMode}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {hub === 'ROSTER' && (
+          <div className="space-y-2.5">
+            <div className="flex justify-between items-center">
+              <h2 className="text-base font-black uppercase">CREW ROSTER (A–Z)</h2>
+              <button
+                onClick={() => {
+                  setPName(me.name);
+                  setPPhone(me.phone);
+                  setPShift(me.shift);
+                  setShowProfile(true);
+                }}
+                className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase ${goldPill}`}
+              >
+                Phone / Profile
+              </button>
+            </div>
+            <RosterListPanel
+              roster={roster}
+              meId={me.id}
+              isAdmin={isAdmin}
+              cardSurface={cardSurface}
+              onEditCallIn={r => {
+                setCallInTarget(r);
+                setCallInReason(r.callInReason || 'CALLED OUT');
+                setCallInSub(r.replacedBy || '');
+              }}
+              onToggleFloor={r =>
+                setRoster(prev =>
+                  prev.map(x =>
+                    x.id === r.id
+                      ? {
+                          ...x,
+                          onFloor: !x.onFloor,
+                          checkedOutAt: x.onFloor
+                            ? new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+                            : undefined
+                        }
+                      : x
+                  )
+                )
+              }
+            />
+          </div>
+        )}
+
+        {hub === 'HOME' && (
+          <div className="space-y-3">
+            <div className={`rounded-2xl border p-4 flex items-center justify-between gap-2 ${cardSurface}`}>
+              <div>
+                <div className="text-sm font-black uppercase">{me.name}</div>
+                <div className="text-xs font-mono text-[#5EEAD4]">
+                  {me.phone || 'No phone saved'} • {me.shift} SHIFT
+                </div>
+              </div>
+              <div className="flex gap-1.5">
+                <button
+                  onClick={() =>
+                    setArenaBackdrop(b => (b === 'ARENA_LIGHTS' ? 'COURT_FLOOR' : b === 'COURT_FLOOR' ? 'DARK' : 'ARENA_LIGHTS'))
+                  }
+                  className="px-2.5 py-1.5 rounded-xl bg-white/10 border border-white/20 text-[10px] font-black uppercase flex items-center gap-1"
+                >
+                  <Layers size={11} /> {arenaBackdrop === 'ARENA_LIGHTS' ? 'Arena BG' : arenaBackdrop === 'COURT_FLOOR' ? 'Court BG' : 'Dark BG'}
+                </button>
+                <button
+                  onClick={() => setTheme(t => (t === 'SILVER_BLACK' ? 'FIESTA_CLASSIC' : 'SILVER_BLACK'))}
+                  className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase ${goldPill}`}
+                >
+                  {theme === 'FIESTA_CLASSIC' ? 'Fiesta' : 'Silver'}
+                </button>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button onClick={() => setStage('DECK')} className={`py-3 rounded-2xl text-xs font-black uppercase ${goldPill}`}>
+                Player Check-In Deck
+              </button>
+              <button
+                onClick={() => {
+                  setPName(me.name);
+                  setPPhone(me.phone);
+                  setPShift(me.shift);
+                  setShowProfile(true);
+                }}
+                className="py-3 rounded-2xl bg-black/70 border border-white/20 text-xs font-black uppercase"
+              >
+                Phone &amp; Profile
+              </button>
+            </div>
+          </div>
+        )}
+      </main>
+
+      <footer className="fixed bottom-0 inset-x-0 z-30 bg-[#07090D]/95 border-t border-white/15 px-4 py-2.5 backdrop-blur-md">
+        <div className="max-w-md mx-auto flex justify-between items-center text-[10px] font-black uppercase">
+          <button onClick={() => setHub('HOME')} className={`flex flex-col items-center gap-0.5 ${hub === 'HOME' ? 'text-[#FFCD00]' : 'text-white/60'}`}>
+            <Home size={18} />
+            Home
+          </button>
+          <button onClick={() => setHub('SCHEDULE')} className={`flex flex-col items-center gap-0.5 ${hub === 'SCHEDULE' ? 'text-[#FFCD00]' : 'text-white/60'}`}>
+            <CalendarIcon size={18} />
+            Schedule
+          </button>
+          <button onClick={() => setHub('TASKS')} className={`flex flex-col items-center gap-0.5 ${hub === 'TASKS' ? 'text-[#FFCD00]' : 'text-white/60'}`}>
+            <Sparkles size={18} />
+            Tasks
+          </button>
+          <button onClick={() => setHub('ROSTER')} className={`flex flex-col items-center gap-0.5 ${hub === 'ROSTER' ? 'text-[#FFCD00]' : 'text-white/60'}`}>
+            <Users size={18} />
+            Roster
+          </button>
+          {isAdmin ? (
+            <button onClick={() => setShowAddTask(true)} className="flex flex-col items-center gap-0.5 text-[#5EEAD4]">
+              <UploadCloud size={18} />
+              Dispatch
+            </button>
+          ) : (
+            <button onClick={() => setShowPin(true)} className="flex flex-col items-center gap-0.5 text-white/40">
+              <ShieldCheck size={18} />
+              Admin
+            </button>
+          )}
+        </div>
+      </footer>
+
+      <PlaylistModal
+        open={showMedia}
+        tracks={TRACKS}
+        activeTrack={track}
+        activeChannel={channel}
+        playing={playing}
+        onTogglePlay={() => setPlaying(p => !p)}
+        onPickTrack={t => {
+          setTrack(t);
+          setChannel(null);
+          setPlaying(true);
+          ding();
+        }}
+        onClose={() => setShowMedia(false)}
+      />
+
+      {showProfile && (
+        <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+          <div className="bg-[#0D1016] border-2 border-[#FFCD00] w-full max-w-sm rounded-2xl p-4 space-y-3">
+            <div className="flex justify-between items-center">
+              <h3 className="text-xs font-black uppercase">CREW LOGIN / PHONE PROFILE</h3>
+              <button onClick={() => setShowProfile(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            <input value={pName} onChange={e => setPName(e.target.value)} placeholder="NAME" className="w-full bg-black/70 border border-white/20 rounded-xl p-2.5 text-xs font-black uppercase" />
+            <input value={pPhone} onChange={e => setPPhone(e.target.value)} placeholder="PHONE (210-...)" className="w-full bg-black/70 border border-white/20 rounded-xl p-2.5 text-xs font-mono" />
+            <select value={pShift} onChange={e => setPShift(e.target.value as ShiftCode)} className="w-full bg-black/70 border border-white/20 rounded-xl p-2.5 text-xs font-black uppercase">
+              <option value="AM">AM SHIFT</option>
+              <option value="MID">MID SHIFT</option>
+              <option value="EVENT">EVENT SHIFT</option>
+            </select>
+            <button
+              onClick={() => {
+                if (!pName.trim()) return;
+                const upper = pName.trim().toUpperCase();
+                const found = roster.find(r => r.name === upper || (pPhone && r.phone === pPhone.trim()));
+                if (found) {
+                  setRoster(prev =>
+                    prev.map(r => (r.id === found.id ? { ...r, name: upper, phone: pPhone.trim(), shift: pShift, onFloor: true } : r))
+                  );
+                  setMeId(found.id);
+                } else {
+                  const id = `u-${Date.now()}`;
+                  setRoster(prev => [...prev, { id, name: upper, role: 'CREW', shift: pShift, callTime: `${pShift} SHIFT`, phone: pPhone.trim(), onFloor: true }]);
+                  setMeId(id);
+                }
+                setShowProfile(false);
+                ding();
+              }}
+              className={`w-full py-2.5 rounded-xl text-xs font-black uppercase ${goldPill}`}
+            >
+              Save Profile
+            </button>
+          </div>
+        </div>
+      )}
+
+      {showComms && (
+        <div className="fixed inset-0 z-50 bg-black/85 flex items-end sm:items-center justify-center p-4">
+          <div className="bg-[#0D1016] border-2 border-[#FFCD00] w-full max-w-md rounded-3xl p-4 max-h-[80vh] flex flex-col space-y-2.5">
+            <div className="flex justify-between items-center">
+              <h3 className="text-xs font-black uppercase">FLOOR COMMS &amp; LEAD CALLS</h3>
+              <button onClick={() => setShowComms(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+              {roster.filter(r => r.phone).map(r => (
+                <a key={r.id} href={`tel:${r.phone}`} className="px-2.5 py-1 rounded-lg bg-[#00B2A9]/20 border border-[#00B2A9] text-[10px] font-black whitespace-nowrap flex items-center gap-1">
+                  <Phone size={10} /> {r.name.split(' ')[0]} ({r.phone})
+                </a>
+              ))}
+            </div>
+            <div className="flex-1 overflow-y-auto space-y-1.5">
+              {feed.map(m => (
+                <div key={m.id} className="p-2.5 rounded-xl bg-black/60 border border-white/10 text-xs">
+                  <div className="text-[9px] font-black text-[#5EEAD4]">
+                    {m.who} • {m.time}
+                  </div>
+                  <div>{m.text}</div>
+                </div>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <input value={chatText} onChange={e => setChatText(e.target.value)} placeholder="Floor update..." className="flex-1 bg-black/70 border border-white/20 rounded-xl px-3 py-2 text-xs" />
+              <button
+                onClick={() => {
+                  if (!chatText.trim()) return;
+                  setFeed(prev => [...prev, { id: `f-${Date.now()}`, who: me.name, text: chatText.trim(), time: 'NOW' }]);
+                  setChatText('');
+                }}
+                className="px-3 rounded-xl bg-[#00B2A9] text-black font-black"
+              >
+                <Send size={14} />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {isAdmin && assignTarget && (
+        <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+          <div className="bg-[#0D1016] border-2 border-[#FFCD00] w-full max-w-sm rounded-2xl p-4 space-y-2">
+            <div className="flex justify-between items-center">
+              <h3 className="text-xs font-black uppercase">ASSIGN TASK</h3>
+              <button onClick={() => setAssignTarget(null)}>
+                <X size={18} />
+              </button>
+            </div>
+            {roster
+              .filter(r => r.shift !== 'OFF' && r.shift !== 'CALL-IN')
+              .map(r => (
+                <button
+                  key={r.id}
+                  onClick={() => {
+                    setTasks(prev => prev.map(t => (t.id === assignTarget.id ? { ...t, assignedTo: r.name, status: 'claimed' } : t)));
+                    setAssignTarget(null);
+                    ding();
+                    setBanner(`Assigned to ${r.name}: ${assignTarget.title}`);
+                  }}
+                  className="w-full p-2 rounded-lg bg-white/5 hover:bg-[#FFCD00] hover:text-black text-left text-xs font-black uppercase"
+                >
+                  {r.name} ({r.shift})
+                </button>
+              ))}
+          </div>
+        </div>
+      )}
+
+      {isAdmin && callInTarget && (
+        <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+          <div className="bg-[#0D1016] border-2 border-[#EF426F] w-full max-w-sm rounded-2xl p-4 space-y-2.5">
+            <div className="flex justify-between items-center">
+              <h3 className="text-xs font-black uppercase">CALL-IN: {callInTarget.name}</h3>
+              <button onClick={() => setCallInTarget(null)}>
+                <X size={18} />
+              </button>
+            </div>
+            <input value={callInReason} onChange={e => setCallInReason(e.target.value)} placeholder="REASON" className="w-full bg-black/70 border border-white/20 rounded-xl p-2 text-xs font-black uppercase" />
+            <input value={callInSub} onChange={e => setCallInSub(e.target.value)} placeholder="SUB NAME (OPTIONAL)" className="w-full bg-black/70 border border-white/20 rounded-xl p-2 text-xs font-black uppercase" />
+            <button
+              onClick={() => {
+                setRoster(prev =>
+                  prev.map(r =>
+                    r.id === callInTarget.id
+                      ? {
+                          ...r,
+                          shift: 'CALL-IN',
+                          callInReason: callInReason.toUpperCase(),
+                          replacedBy: callInSub.trim().toUpperCase() || undefined,
+                          callTime: callInSub.trim()
+                            ? `CALL-IN (${callInReason.toUpperCase()}) • SUB: ${callInSub.trim().toUpperCase()}`
+                            : `CALL-IN (${callInReason.toUpperCase()})`,
+                          onFloor: false
+                        }
+                      : r
+                  )
+                );
+                setCallInTarget(null);
+              }}
+              className="w-full py-2.5 rounded-xl bg-[#EF426F] text-white text-xs font-black uppercase"
+            >
+              Save Call-In
+            </button>
+          </div>
+        </div>
+      )}
+
+      {isAdmin && showAddTask && (
+        <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+          <div className="bg-[#0D1016] border-2 border-[#FFCD00] w-full max-w-sm rounded-2xl p-4 space-y-2.5">
+            <div className="flex justify-between items-center">
+              <h3 className="text-xs font-black uppercase">DISPATCH TASK</h3>
+              <button onClick={() => setShowAddTask(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            <select value={newTaskLevel} onChange={e => setNewTaskLevel(e.target.value as LevelTab)} className="w-full bg-black/70 border border-white/20 rounded-xl p-2 text-xs font-black uppercase">
+              {(['EVENT LEVEL', 'CHARTER', 'PLAZA', 'TERRACE', 'BALCONY', 'HOT SHEET'] as LevelTab[]).map(l => (
+                <option key={l} value={l}>
+                  {l}
+                </option>
+              ))}
+            </select>
+            <input value={newTaskTitle} onChange={e => setNewTaskTitle(e.target.value)} placeholder="TASK DESCRIPTION" className="w-full bg-black/70 border border-white/20 rounded-xl p-2.5 text-xs font-black uppercase" />
+            <button
+              onClick={() => {
+                if (!newTaskTitle.trim()) return;
+                setTasks(prev => [
+                  {
+                    id: `t-${Date.now()}`,
+                    level: newTaskLevel,
+                    title: newTaskTitle.trim().toUpperCase(),
+                    zone: activeGame.matchup,
+                    dept: 'ARENA OPS',
+                    shift: 'MID',
+                    assignedTo: null,
+                    status: 'open'
+                  },
+                  ...prev
+                ]);
+                setNewTaskTitle('');
+                setShowAddTask(false);
+                setLevelTab(newTaskLevel);
+                setHub('TASKS');
+                ding();
+              }}
+              className={`w-full py-2.5 rounded-xl text-xs font-black uppercase ${goldPill}`}
+            >
+              Deploy Task
+            </button>
+          </div>
+        </div>
+      )}
+
+      {isAdmin && showAddGame && (
+        <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+          <div className="bg-[#0D1016] border-2 border-[#FFCD00] w-full max-w-sm rounded-2xl p-4 space-y-2.5">
+            <div className="flex justify-between items-center">
+              <h3 className="text-xs font-black uppercase">ADD SCHEDULE GAME</h3>
+              <button onClick={() => setShowAddGame(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            <input value={newGameDate} onChange={e => setNewGameDate(e.target.value)} placeholder="DATE (e.g. APR 14)" className="w-full bg-black/70 border border-white/20 rounded-xl p-2 text-xs font-black uppercase" />
+            <input value={newGameMatchup} onChange={e => setNewGameMatchup(e.target.value)} placeholder="MATCHUP (e.g. SPURS VS OPPONENT)" className="w-full bg-black/70 border border-white/20 rounded-xl p-2 text-xs font-black uppercase" />
+            <input value={newGameTime} onChange={e => setNewGameTime(e.target.value)} placeholder="TIME (e.g. 7:00 PM CT)" className="w-full bg-black/70 border border-white/20 rounded-xl p-2 text-xs font-black uppercase" />
+            <button
+              onClick={() => {
+                if (!newGameMatchup.trim()) return;
+                const k = `g-${Date.now()}`;
+                setGames(prev => [
+                  ...prev,
+                  {
+                    key: k,
+                    dateLabel: newGameDate.trim().toUpperCase(),
+                    monthLabel: 'APR 2027',
+                    matchup: newGameMatchup.trim().toUpperCase(),
+                    time: newGameTime.trim().toUpperCase(),
+                    venue: 'Frost Bank Center',
+                    isHome: true,
+                    status: 'UPCOMING',
+                    weekMode: 'WEEK 2: DRAFT'
+                  }
+                ]);
+                setGameKey(k);
+                setNewGameMatchup('');
+                setShowAddGame(false);
+              }}
+              className={`w-full py-2.5 rounded-xl text-xs font-black uppercase ${goldPill}`}
+            >
+              Save Game
+            </button>
+          </div>
+        </div>
+      )}
+
+      {showPin && (
+        <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+          <div className="bg-[#0D1016] border-2 border-[#FFCD00] w-full max-w-xs rounded-2xl p-4 text-center space-y-2.5">
+            <h3 className="text-xs font-black uppercase">MANAGER PIN (210)</h3>
+            <input type="password" value={pinInput} onChange={e => setPinInput(e.target.value)} className="w-full bg-black/70 border border-white/20 rounded-xl p-2 text-center text-xs font-mono" />
+            <button
+              onClick={() => {
+                if (pinInput === '210') {
+                  setAdminUnlocked(true);
+                  setShowPin(false);
+                  setPinInput('');
+                }
+              }}
+              className={`w-full py-2 rounded-xl text-xs font-black uppercase ${goldPill}`}
+            >
+              Unlock
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

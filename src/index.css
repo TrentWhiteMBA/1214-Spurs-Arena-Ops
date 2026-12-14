@@ -1,0 +1,146 @@
+@import "tailwindcss";
+
+@utility no-scrollbar {
+  &::-webkit-scrollbar {
+    display: none;
+  }
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes goldSweep {
+  0% {
+    transform: translate(-155%, 40%) rotate(32deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.92;
+  }
+  44% {
+    transform: translate(165%, -40%) rotate(32deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translate(165%, -40%) rotate(32deg);
+    opacity: 0;
+  }
+}
+
+@keyframes starGlintPulse {
+  0%, 100% {
+    transform: scale(0.65) rotate(0deg);
+    opacity: 0.35;
+  }
+  45% {
+    transform: scale(1.28) rotate(12deg);
+    opacity: 1;
+  }
+  70% {
+    transform: scale(0.85) rotate(4deg);
+    opacity: 0.55;
+  }
+}
+
+@keyframes goldenFloatSlow {
+  0%, 100% {
+    transform: translate3d(0px, 0px, 0px) rotate(-1.5deg);
+  }
+  50% {
+    transform: translate3d(6px, -10px, 0px) rotate(1.5deg);
+  }
+}
+
+@keyframes goldenFloatReverse {
+  0%, 100% {
+    transform: translate3d(0px, 0px, 0px) rotate(1.5deg);
+  }
+  50% {
+    transform: translate3d(-6px, 10px, 0px) rotate(-1.5deg);
+  }
+}
+
+.animate-gold-sweep {
+  animation: goldSweep 3.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.animate-star-glint {
+  animation: starGlintPulse 3.8s ease-in-out infinite;
+}
+
+.animate-golden-float {
+  animation: goldenFloatSlow 7.5s ease-in-out infinite;
+}
+
+.animate-golden-float-reverse {
+  animation: goldenFloatReverse 8.5s ease-in-out infinite;
+}
+
+@keyframes arenaBeamLeft {
+  0%, 100% {
+    transform: rotate(-18deg) translate3d(0px, 0px, 0px) scaleY(1);
+    opacity: 0.42;
+  }
+  50% {
+    transform: rotate(-10deg) translate3d(18px, 6px, 0px) scaleY(1.06);
+    opacity: 0.78;
+  }
+}
+
+@keyframes arenaBeamCenter {
+  0%, 100% {
+    transform: rotate(-4deg) translate3d(-12px, 0px, 0px) scaleY(1);
+    opacity: 0.36;
+  }
+  50% {
+    transform: rotate(7deg) translate3d(16px, 4px, 0px) scaleY(1.08);
+    opacity: 0.72;
+  }
+}
+
+@keyframes arenaBeamRight {
+  0%, 100% {
+    transform: rotate(16deg) translate3d(0px, 0px, 0px) scaleY(1);
+    opacity: 0.44;
+  }
+  50% {
+    transform: rotate(8deg) translate3d(-20px, 6px, 0px) scaleY(1.06);
+    opacity: 0.8;
+  }
+}
+
+@keyframes arenaGlowBreath {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.32;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 0.56;
+  }
+}
+
+.animate-arena-beam-left {
+  animation: arenaBeamLeft 7s ease-in-out infinite;
+}
+
+.animate-arena-beam-center {
+  animation: arenaBeamCenter 9s ease-in-out infinite;
+}
+
+.animate-arena-beam-right {
+  animation: arenaBeamRight 8s ease-in-out infinite;
+}
+
+.animate-arena-glow-breath {
+  animation: arenaGlowBreath 6.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-arena-beam-left,
+  .animate-arena-beam-center,
+  .animate-arena-beam-right,
+  .animate-arena-glow-breath {
+    animation: none;
+  }
+}
+

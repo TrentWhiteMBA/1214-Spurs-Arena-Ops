@@ -1,0 +1,102 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized Spurs Arena Ops manager or lead UID record.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["ADMIN"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "role", "createdAt"]
+    },
+    "CrewMemberAccess": {
+      "title": "CrewMemberAccess",
+      "description": "Verified crew member registration linking Firebase Auth UID to arena floor sync.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "role": {
+          "type": "string",
+          "enum": ["CREW"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "OpsSharedState": {
+      "title": "OpsSharedState",
+      "description": "Shared real-time Frost Bank Center arena ops board containing active tasks, shiftBrief, and uploaded season games.",
+      "type": "object",
+      "properties": {
+        "tasks": {
+          "type": "array",
+          "description": "Bounded list of OpsTask items synced across crew devices."
+        },
+        "shiftBrief": {
+          "type": "object",
+          "description": "Active weekly shift brief posted by management, or null when empty."
+        },
+        "games": {
+          "type": "array",
+          "description": "Bounded list of SeasonGame items uploaded or added by management."
+        },
+        "updatedAt": {
+          "type": "number",
+          "description": "Epoch millisecond client sync timestamp."
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "syncedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp enforced by Firestore rules."
+        }
+      },
+      "required": ["tasks", "shiftBrief", "games", "updatedAt", "updatedBy", "syncedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Stores authorized arena operations manager UIDs."
+    },
+    "/crew_members/{userId}": {
+      "schema": { "$ref": "#/entities/CrewMemberAccess" },
+      "description": "Stores verified crew access records keyed by Firebase Auth UID (no PII stored)."
+    },
+    "/spurs_ops_pulse/{boardId}": {
+      "schema": { "$ref": "#/entities/OpsSharedState" },
+      "description": "Shared real-time arena ops board document (live_board) synced across devices."
+    }
+  }
+}

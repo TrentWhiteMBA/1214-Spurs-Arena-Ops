@@ -1,0 +1,6 @@
+{
+  "name": "Spurs Ops Pulse",
+  "description": "Frost Bank Center Arena Operations Command mobile application featuring a 3D arena entrance, interactive crew roster reel, 12-month schedule, and floor strike HUD.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
